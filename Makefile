@@ -4,7 +4,7 @@ SHELL := /bin/bash
 
 SCRIPT_DIR := ./scripts
 
-.PHONY: help init-config install preflight configure up down restart status logs doctor create-admin create-registration-token list-registration-tokens revoke-registration-token pull update clean uninstall
+.PHONY: help init-config install preflight configure up down restart status logs doctor create-admin create-user create-registration-token list-registration-tokens revoke-registration-token pull update clean uninstall
 
 help:
 	@printf '%s\n' \
@@ -20,6 +20,7 @@ help:
 	'  logs                        Tail stack logs (set SERVICE=name to filter)' \
 	'  doctor                      Run runtime diagnostics' \
 	'  create-admin                Bootstrap the first Synapse admin account' \
+	'  create-user                 Create a normal Matrix user through the admin API' \
 	'  create-registration-token   Create a registration token (USES, EXPIRY_TS_MS, EXPIRES_DAYS)' \
 	'  list-registration-tokens    List active registration tokens' \
 	'  revoke-registration-token   Revoke a registration token (TOKEN=...)' \
@@ -68,6 +69,9 @@ doctor:
 
 create-admin:
 	@$(SCRIPT_DIR)/create-admin.sh
+
+create-user:
+	@$(SCRIPT_DIR)/create-user.sh
 
 create-registration-token:
 	@$(SCRIPT_DIR)/create-registration-token.sh

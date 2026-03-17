@@ -39,7 +39,8 @@ make init-config
 sudo make install
 sudo make up
 sudo make create-admin
-sudo make create-registration-token USES=1 EXPIRES_DAYS=7
+sudo make create-user
+sudo make create-registration-token
 ```
 
 If your network cannot reliably reach global package repositories or container registries, read [docs/mirrors.md](docs/mirrors.md) before `make install`. In restricted environments you will often need `APT_MIRROR`, `DOCKER_REGISTRY_MIRROR`, and a local `DOCKER_COMPOSE_BINARY_PATH`.

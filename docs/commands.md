@@ -39,10 +39,11 @@ That directory contains both `docker-compose.yml` and the operational `.env` fil
 
 | Command | What it does | Safe to re-run | Example | Expected result | Common failures |
 | --- | --- | --- | --- | --- | --- |
-| `make create-admin` | bootstraps the first Synapse admin | usually once | `sudo make create-admin` | admin account created | wrong shared secret, API unreachable |
-| `make create-registration-token` | creates a new registration token | yes | `sudo make create-registration-token USES=1 EXPIRES_DAYS=7` | prints token | wrong admin password, Synapse admin API inaccessible |
+| `make create-admin` | bootstraps the first Synapse admin | usually once | `sudo make create-admin` | interactive prompts for username, display name, and password; then admin account created | wrong shared secret, API unreachable |
+| `make create-user` | creates a normal Matrix user through the admin API | yes | `sudo make create-user` | interactive prompts for username, display name, and password; then user account created | wrong admin password, admin API inaccessible |
+| `make create-registration-token` | creates a new registration token | yes | `sudo make create-registration-token` | interactive prompts for uses and expiry, defaulting to `0` for both where `0` means no limit/no expiry, then prints token | wrong admin password, Synapse admin API inaccessible |
 | `make list-registration-tokens` | lists registration tokens | yes | `sudo make list-registration-tokens` | JSON output | admin auth failure |
-| `make revoke-registration-token` | revokes one token | yes | `sudo make revoke-registration-token TOKEN=abc123` | token removed | missing or wrong token |
+| `make revoke-registration-token` | revokes one token | yes | `sudo make revoke-registration-token` | shows current tokens and prompts for which one to revoke | missing or wrong token |
 
 ## Image And Cleanup
 

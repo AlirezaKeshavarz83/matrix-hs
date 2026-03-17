@@ -23,7 +23,7 @@ services:
       - /opt/matrix/auth:/etc/nginx/auth:ro
       - /opt/matrix/logs/nginx:/var/log/nginx
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/nginx-health || exit 1"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -113,10 +113,11 @@ services:
     restart: unless-stopped
     environment:
       BASE_PATH: ${ADMIN_UI_PATH}
+      SERVER_HEALTH: "true"
     volumes:
       - /opt/matrix/config/synapse-admin/config.json:/app/config.json:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      test: ["CMD", "/static-web-server", "--version"]
       interval: 20s
       timeout: 5s
       retries: 10

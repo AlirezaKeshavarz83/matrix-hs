@@ -83,20 +83,28 @@ It also generates `.secrets.env` automatically if it does not already exist.
 sudo make create-admin
 ```
 
-This bootstraps the first Synapse admin using the shared-secret registration API.
+This prompts for the admin username, display name, and password, then bootstraps the first Synapse admin using the shared-secret registration API. Press Enter to keep the configured defaults.
 
 ## 6. Create A Registration Token
 
-Single-use invite:
+Interactive invite flow:
 
 ```bash
-sudo make create-registration-token USES=1 EXPIRES_DAYS=7
+sudo make create-registration-token
 ```
+
+This prompts for allowed uses and expiry in days. Press Enter to keep the defaults of `0` uses and `0` days, where `0` means no limit and no expiry.
 
 Multi-use temporary invite:
 
 ```bash
 sudo make create-registration-token USES=25 EXPIRES_DAYS=2
+```
+
+If you want to create a user directly instead of issuing a token:
+
+```bash
+sudo make create-user
 ```
 
 ## 7. Verify The Server

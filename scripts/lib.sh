@@ -40,6 +40,10 @@ require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
 }
 
+shell_quote_env() {
+  printf '%q' "$1"
+}
+
 ensure_root() {
   if [[ "${EUID}" -ne 0 ]]; then
     die "Run this command as root or via sudo."
@@ -172,8 +176,10 @@ set_env_value() {
   local key="$2"
   local value="$3"
   local tmp
+  local encoded
+  encoded="$(shell_quote_env "${value}")"
   tmp="$(mktemp)"
-  awk -F= -v key="${key}" -v value="${value}" '
+  awk -F= -v key="${key}" -v value="${encoded}" '
     BEGIN { updated = 0 }
     $1 == key { print key "=" value; updated = 1; next }
     { print $0 }
@@ -190,6 +196,81 @@ get_env_value() {
   local file="$1"
   local key="$2"
   awk -F= -v key="${key}" '$1 == key { sub(/^[^=]*=/, "", $0); print $0; exit }' "${file}"
+}
+
+persist_env_value() {
+  local key="$1"
+  local value="$2"
+  local target_file=""
+
+  if [[ -f "${COMPOSE_ENV}" ]]; then
+    set_env_value "${COMPOSE_ENV}" "${key}" "${value}"
+  fi
+
+  if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/.env" ]]; then
+    case "${key}" in
+      POSTGRES_PASSWORD|MACAROON_SECRET_KEY|FORM_SECRET|REGISTRATION_SHARED_SECRET|TURN_SHARED_SECRET|ADMIN_UI_BASIC_AUTH_PASSWORD|ADMIN_PASSWORD)
+        target_file="${SECRETS_ENV}"
+        touch "${target_file}"
+        chmod 0600 "${target_file}"
+        ;;
+      *)
+        target_file="${REPO_ROOT}/.env"
+        ;;
+    esac
+    set_env_value "${target_file}" "${key}" "${value}"
+  fi
+
+  export "${key}=${value}"
+}
+
+prompt_value() {
+  local prompt="$1"
+  local default_value="${2:-}"
+  local reply
+
+  if [[ ! -t 0 ]]; then
+    printf '%s' "${default_value}"
+    return
+  fi
+
+  if [[ -n "${default_value}" ]]; then
+    read -r -p "${prompt} [${default_value}]: " reply
+    printf '%s' "${reply:-${default_value}}"
+  else
+    read -r -p "${prompt}: " reply
+    printf '%s' "${reply}"
+  fi
+}
+
+prompt_secret_value() {
+  local prompt="$1"
+  local current_value="${2:-}"
+  local reply
+  local confirm
+
+  if [[ ! -t 0 ]]; then
+    printf '%s' "${current_value}"
+    return
+  fi
+
+  if [[ -n "${current_value}" ]]; then
+    read -r -s -p "${prompt} [leave blank to keep current]: " reply
+    printf '\n' >&2
+    if [[ -z "${reply}" ]]; then
+      printf '%s' "${current_value}"
+      return
+    fi
+  else
+    read -r -s -p "${prompt}: " reply
+    printf '\n' >&2
+    [[ -n "${reply}" ]] || die "${prompt} is required."
+  fi
+
+  read -r -s -p "Confirm ${prompt}: " confirm
+  printf '\n' >&2
+  [[ "${reply}" == "${confirm}" ]] || die "${prompt} confirmation did not match."
+  printf '%s' "${reply}"
 }
 
 prefix_image() {
@@ -243,20 +324,14 @@ admin_auth_curl() {
   local data="${3:-}"
   local token
   token="$(get_admin_access_token)"
-  local basic_args=()
-  if [[ "${ADMIN_UI_BASIC_AUTH_ENABLED:-false}" == "true" ]]; then
-    basic_args=(-u "${ADMIN_UI_BASIC_AUTH_USER}:${ADMIN_UI_BASIC_AUTH_PASSWORD}")
-  fi
   if [[ -n "${data}" ]]; then
     curl -fsS -X "${method}" \
-      "${basic_args[@]}" \
       -H "Authorization: Bearer ${token}" \
       -H "Content-Type: application/json" \
       --data "${data}" \
       "${PUBLIC_BASEURL%/}${path}"
   else
     curl -fsS -X "${method}" \
-      "${basic_args[@]}" \
       -H "Authorization: Bearer ${token}" \
       "${PUBLIC_BASEURL%/}${path}"
   fi

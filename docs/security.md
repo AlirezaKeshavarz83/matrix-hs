@@ -68,7 +68,7 @@ The Synapse admin API at `/_synapse/admin/` is not NGINX basic-auth protected. I
 
 ## Operational Recommendations
 
-- keep basic auth enabled on admin paths
+- keep basic auth enabled on `/admin/`
 - set a tight IP allowlist on `/admin/` if possible
 - use strong, unique admin and basic-auth passwords
 - restrict SSH access

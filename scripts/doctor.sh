@@ -22,7 +22,8 @@ if [[ "${ADMIN_UI_BASIC_AUTH_ENABLED}" == "true" ]]; then
   fi
 fi
 
-openssl x509 -in "${TLS_CERT_PATH}" -noout -subject -issuer >/dev/null
+[[ -f "${CERTS_DIR}/fullchain.pem" ]] || die "Runtime certificate is missing: ${CERTS_DIR}/fullchain.pem"
+openssl x509 -in "${CERTS_DIR}/fullchain.pem" -noout -subject -issuer >/dev/null
 grep -q "realm=${TURN_REALM}" "${CONFIG_DIR}/coturn/turnserver.conf" || die "TURN realm mismatch."
 grep -q "external-ip=${TURN_PUBLIC_IP}" "${CONFIG_DIR}/coturn/turnserver.conf" || die "TURN external IP mismatch."
 
