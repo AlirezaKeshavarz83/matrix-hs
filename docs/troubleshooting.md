@@ -196,6 +196,21 @@ Common causes:
 
 Try disabling the allowlist first if you are locked out by IP rules.
 
+## Admin UI Loads But Fails After Matrix Login
+
+Symptom:
+
+- `/admin/` loads
+- Matrix login appears to succeed
+- the UI then fails when calling `/_synapse/admin/...`
+
+Check the browser network tab:
+
+- `/_matrix/client/v3/login` should return a normal Matrix JSON response
+- `/_synapse/admin/...` should not return `401` with `WWW-Authenticate: Basic`
+
+If `/_synapse/admin/...` is returning an NGINX basic-auth challenge, the reverse proxy is still protecting the admin API path and the browser UI will break. In the supported v1 layout, NGINX basic auth is only on `/admin/`. The API path relies on Synapse's own admin Bearer-token checks.
+
 ## Registration Token Creation Fails
 
 Check:
@@ -203,7 +218,7 @@ Check:
 - first admin exists
 - `ADMIN_PASSWORD` is correct
 - Synapse is reachable
-- `/_synapse/admin/` is accessible through NGINX after basic auth
+- `/_synapse/admin/` is reachable and not blocked by NGINX basic auth
 
 ## TURN Misconfigured
 

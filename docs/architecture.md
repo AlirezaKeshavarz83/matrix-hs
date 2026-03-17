@@ -46,14 +46,14 @@ Element Web and Synapse Admin run as separate containers because they are separa
 
 `/admin/` is only the browser UI. It depends on the Synapse admin API at `/_synapse/admin/`.
 
-Because the UI needs that API, both paths are protected together by NGINX:
+The extra edge protection is applied to the UI path:
 
 - HTTP basic auth is on by default
 - optional IP allowlist can be added
-- no caching
-- rate limiting on admin paths
+- no caching on admin routes
+- rate limiting on `/admin/`
 
-This is deliberate. Exposing `/admin/` while leaving `/_synapse/admin/` unprotected would be an unsafe half-measure.
+The admin API path itself is left to Synapse's own Bearer-token authorization. This avoids breaking the browser UI flow while still keeping the admin interface behind an extra edge gate.
 
 ## v1 Scope
 

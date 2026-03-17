@@ -10,7 +10,6 @@ NGINX is the public edge and is responsible for:
 - path routing
 - serving `.well-known`
 - protecting `/admin/`
-- protecting `/_synapse/admin/`
 
 ## What Is Publicly Exposed
 
@@ -54,7 +53,9 @@ PostgreSQL serves only Synapse. Exposing it publicly would add attack surface wi
 
 ## Why The Admin UI Has Layered Protection
 
-Synapse Admin is only a UI for the Synapse admin API. If the UI can talk to the API, the API route is reachable too. That is why the repo wraps both in NGINX basic auth and optional IP filtering.
+Synapse Admin is only a UI for the Synapse admin API. The repo puts NGINX basic auth and optional IP filtering on `/admin/` so the browser UI itself is not casually exposed.
+
+The Synapse admin API at `/_synapse/admin/` is not NGINX basic-auth protected. It relies on Synapse's own Bearer-token authorization, which is what the admin UI uses after login.
 
 ## What v1 Does Not Do Yet
 
@@ -68,7 +69,7 @@ Synapse Admin is only a UI for the Synapse admin API. If the UI can talk to the 
 ## Operational Recommendations
 
 - keep basic auth enabled on admin paths
-- set a tight IP allowlist if possible
+- set a tight IP allowlist on `/admin/` if possible
 - use strong, unique admin and basic-auth passwords
 - restrict SSH access
 - monitor disk space

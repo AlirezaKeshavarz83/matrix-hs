@@ -4,14 +4,13 @@
 
 `/admin/` is the Synapse Admin web interface. It is a browser UI for Synapse administration tasks such as user management, rooms, and moderation.
 
-## Why It Is Protected By NGINX
+## Why `/admin/` Is Protected By NGINX
 
 The UI depends on the Synapse admin API at `/_synapse/admin/`. If the UI is reachable, the API path also needs to be reachable from the browser.
 
-This repo therefore protects both paths together at the edge:
+This repo therefore puts the extra NGINX gate on the UI path:
 
 - `/admin/`
-- `/_synapse/admin/`
 
 Default protection:
 
@@ -20,7 +19,7 @@ Default protection:
 - rate limiting
 - no caching
 
-This extra layer exists so the Synapse admin API is not exposed naked on the public internet.
+The admin API path `/_synapse/admin/` is not basic-auth protected by NGINX. It relies on Synapse's own Bearer-token authorization, which is what Synapse Admin expects in the browser.
 
 ## Basic Auth Settings
 
@@ -43,7 +42,7 @@ That removes one protection layer. Do not disable it casually.
 
 ## IP Allowlist
 
-If `ADMIN_UI_IP_ALLOWLIST` is set, NGINX allows only those CIDR ranges.
+If `ADMIN_UI_IP_ALLOWLIST` is set, NGINX allows only those CIDR ranges on `/admin/`.
 
 Example:
 
@@ -68,7 +67,7 @@ ADMIN_UI_IP_ALLOWLIST=203.0.113.10/32,198.51.100.0/24
 
 ## Risk Notes
 
-- disabling basic auth makes the admin API easier to reach
-- a bad allowlist can lock you out
-- protecting only `/admin/` but not `/_synapse/admin/` would be unsafe
+- disabling basic auth makes the admin UI easier to reach
+- a bad allowlist can lock you out of `/admin/`
+- `/_synapse/admin/` remains publicly reachable and depends on Synapse admin Bearer-token checks
 - the admin account password in `.env` is operationally sensitive
