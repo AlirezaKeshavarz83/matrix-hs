@@ -1,0 +1,61 @@
+# Commands
+
+This repo is operated through `make`.
+
+Before `make`, a raw Ubuntu VM may need the bootstrap layer:
+
+```bash
+sudo ./bootstrap.sh
+```
+
+That script installs the small pre-`make` toolchain and can configure an apt mirror first.
+
+After `make configure` or `make up`, you can also work directly from:
+
+```bash
+cd /opt/matrix
+sudo docker compose ps
+```
+
+That directory contains both `docker-compose.yml` and the operational `.env` file.
+
+## Core Lifecycle
+
+| Command | What it does | Safe to re-run | Example | Expected result | Common failures |
+| --- | --- | --- | --- | --- | --- |
+| `make help` | lists supported targets | yes | `make help` | command summary printed | none |
+| `make init-config` | creates a minimal `.env` interactively | yes | `make init-config` | `.env` written with core inputs | existing `.env` already present |
+| `make install` | creates layout, installs packages, configures mirrors, enables service, runs preflight | yes | `sudo make install` | host prepared for deployment | missing mirrors, missing local Compose binary, unsupported OS |
+| `make preflight` | validates env, certs, ports, and Docker reachability | yes | `sudo make preflight` | prints success or exits with a clear error | cert mismatch, ports in use, bad base URL |
+| `make configure` | generates secrets, renders config, validates config | yes | `sudo make configure` | active runtime files under `/opt/matrix/config` and `/opt/matrix/.env` | bad cert paths, invalid nginx config, missing env |
+| `make up` | configures and starts the stack | yes | `sudo make up` | healthy containers | image pull failure, bad config, unhealthy services |
+| `make down` | stops the stack | yes | `sudo make down` | containers stopped | Docker not running |
+| `make restart` | restarts the stack | yes | `sudo make restart` | containers recreated and healthy | same as `up` |
+| `make status` | shows compose status | yes | `sudo make status` | container state list | Docker unavailable |
+| `make logs` | tails logs, optional single service | yes | `sudo make logs SERVICE=synapse` | recent logs | bad service name |
+| `make doctor` | runs runtime diagnostics | yes | `sudo make doctor` | endpoint checks and config checks pass | federation, admin auth, TURN, or TLS issues |
+
+## Admin And Registration
+
+| Command | What it does | Safe to re-run | Example | Expected result | Common failures |
+| --- | --- | --- | --- | --- | --- |
+| `make create-admin` | bootstraps the first Synapse admin | usually once | `sudo make create-admin` | admin account created | wrong shared secret, API unreachable |
+| `make create-registration-token` | creates a new registration token | yes | `sudo make create-registration-token USES=1 EXPIRES_DAYS=7` | prints token | wrong admin password, Synapse admin API inaccessible |
+| `make list-registration-tokens` | lists registration tokens | yes | `sudo make list-registration-tokens` | JSON output | admin auth failure |
+| `make revoke-registration-token` | revokes one token | yes | `sudo make revoke-registration-token TOKEN=abc123` | token removed | missing or wrong token |
+
+## Image And Cleanup
+
+| Command | What it does | Safe to re-run | Example | Expected result | Common failures |
+| --- | --- | --- | --- | --- | --- |
+| `make pull` | pulls pinned images | yes | `sudo make pull` | updated local images | registry blocked |
+| `make update` | pulls images and refreshes the stack | yes | `sudo make update` | stack restarted on new images | unhealthy container after update |
+| `make clean` | removes runtime config files under `/opt/matrix/config` | use carefully | `sudo make clean` | runtime config files removed | running this while troubleshooting config drift |
+| `make uninstall` | stops stack and removes systemd wiring, leaves data | use carefully | `sudo make uninstall` | service disabled | Docker unavailable |
+
+## Notes
+
+- Run commands with `sudo`.
+- `make up` already runs configure logic.
+- `make clean` does not delete database or media data.
+- `make uninstall` leaves `/opt/matrix` data in place.

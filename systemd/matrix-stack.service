@@ -1,0 +1,18 @@
+[Unit]
+Description=matrix-hs Docker Compose stack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/matrix
+RemainAfterExit=yes
+EnvironmentFile=/opt/matrix/.env
+ExecStart=/usr/bin/docker compose -f /opt/matrix/docker-compose.yml up -d
+ExecStop=/usr/bin/docker compose -f /opt/matrix/docker-compose.yml down
+TimeoutStartSec=0
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

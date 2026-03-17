@@ -1,0 +1,14 @@
+use-auth-secret
+static-auth-secret=${TURN_SHARED_SECRET}
+realm=${TURN_REALM}
+external-ip=${TURN_PUBLIC_IP}
+listening-port=3478
+tls-listening-port=5349
+min-port=${TURN_MIN_PORT}
+max-port=${TURN_MAX_PORT}
+fingerprint
+lt-cred-mech
+no-cli
+no-multicast-peers
+simple-log
+log-file=stdout

@@ -1,0 +1,15 @@
+# Local operator input and generated secrets
+.env
+.secrets.env
+
+# Debug bundles and archives
+*.tar.gz
+
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

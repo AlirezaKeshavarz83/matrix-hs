@@ -1,0 +1,53 @@
+server_name: "${SERVER_NAME}"
+pid_file: /data/homeserver.pid
+public_baseurl: "${PUBLIC_BASEURL}"
+serve_server_wellknown: false
+enable_registration: ${SYNAPSE_ENABLE_REGISTRATION}
+registration_requires_token: ${SYNAPSE_REGISTRATION_REQUIRES_TOKEN}
+allow_guest_access: ${SYNAPSE_ALLOW_GUEST_ACCESS}
+enable_media_repo: ${SYNAPSE_ENABLE_MEDIA_REPO}
+report_stats: ${SYNAPSE_REPORT_STATS}
+registration_shared_secret: "${REGISTRATION_SHARED_SECRET}"
+macaroon_secret_key: "${MACAROON_SECRET_KEY}"
+form_secret: "${FORM_SECRET}"
+
+listeners:
+  - port: ${SYNAPSE_HTTP_PORT}
+    tls: false
+    type: http
+    x_forwarded: true
+    bind_addresses: ['0.0.0.0']
+    resources:
+      - names: [client, federation, media]
+        compress: true
+
+database:
+  name: psycopg2
+  args:
+    user: "${POSTGRES_USER}"
+    password: "${POSTGRES_PASSWORD}"
+    database: "${POSTGRES_DB}"
+    host: "postgres"
+    port: ${POSTGRES_PORT}
+    cp_min: 5
+    cp_max: 10
+
+media_store_path: /data/media_store
+signing_key_path: /data/${SERVER_NAME}.signing.key
+trusted_key_servers:
+  - server_name: "matrix.org"
+
+federation_domain_whitelist: []
+
+redis:
+  enabled: false
+
+turn_uris:
+  - "turn:${SERVER_NAME}:3478?transport=udp"
+  - "turn:${SERVER_NAME}:3478?transport=tcp"
+  - "turns:${SERVER_NAME}:5349?transport=tcp"
+turn_shared_secret: "${TURN_SHARED_SECRET}"
+turn_user_lifetime: 1h
+turn_allow_guests: false
+
+log_config: "/config/log.config"

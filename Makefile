@@ -1,0 +1,92 @@
+SHELL := /bin/bash
+
+.DEFAULT_GOAL := help
+
+SCRIPT_DIR := ./scripts
+
+.PHONY: help init-config install preflight configure up down restart status logs doctor create-admin create-registration-token list-registration-tokens revoke-registration-token pull update clean uninstall
+
+help:
+	@printf '%s\n' \
+	'Available targets:' \
+	'  init-config                 Create a minimal .env from domain, public IP, and TLS paths' \
+	'  install                     Install host dependencies, create layout, enable service, run preflight' \
+	'  preflight                   Validate host, ports, TLS files, and env values' \
+	'  configure                   Generate secrets, render configs, and validate output' \
+	'  up                          Configure and start the stack' \
+	'  down                        Stop the stack' \
+	'  restart                     Restart the stack' \
+	'  status                      Show compose status' \
+	'  logs                        Tail stack logs (set SERVICE=name to filter)' \
+	'  doctor                      Run runtime diagnostics' \
+	'  create-admin                Bootstrap the first Synapse admin account' \
+	'  create-registration-token   Create a registration token (USES, EXPIRY_TS_MS, EXPIRES_DAYS)' \
+	'  list-registration-tokens    List active registration tokens' \
+	'  revoke-registration-token   Revoke a registration token (TOKEN=...)' \
+	'  pull                        Pull pinned images' \
+	'  update                      Pull images and restart the stack' \
+	'  clean                       Remove runtime config files under /opt/matrix/config' \
+	'  uninstall                   Stop services and remove installed service wiring'
+
+init-config:
+	@python3 $(SCRIPT_DIR)/init_config.py
+
+install:
+	@$(SCRIPT_DIR)/init-layout.sh
+	@$(SCRIPT_DIR)/install-host.sh
+	@$(SCRIPT_DIR)/preflight.sh
+
+preflight:
+	@$(SCRIPT_DIR)/preflight.sh
+
+configure:
+	@$(SCRIPT_DIR)/init-layout.sh
+	@$(SCRIPT_DIR)/init-secrets.sh
+	@$(SCRIPT_DIR)/render-configs.sh
+	@$(SCRIPT_DIR)/validate-config.sh
+
+up: configure
+	@$(SCRIPT_DIR)/compose-up.sh
+	@$(SCRIPT_DIR)/wait-healthy.sh
+
+down:
+	@$(SCRIPT_DIR)/compose-down.sh
+
+restart:
+	@$(SCRIPT_DIR)/compose-down.sh
+	@$(SCRIPT_DIR)/compose-up.sh
+	@$(SCRIPT_DIR)/wait-healthy.sh
+
+status:
+	@$(SCRIPT_DIR)/compose-up.sh --status
+
+logs:
+	@$(SCRIPT_DIR)/logs.sh
+
+doctor:
+	@$(SCRIPT_DIR)/doctor.sh
+
+create-admin:
+	@$(SCRIPT_DIR)/create-admin.sh
+
+create-registration-token:
+	@$(SCRIPT_DIR)/create-registration-token.sh
+
+list-registration-tokens:
+	@$(SCRIPT_DIR)/list-registration-tokens.sh
+
+revoke-registration-token:
+	@$(SCRIPT_DIR)/revoke-registration-token.sh
+
+pull:
+	@$(SCRIPT_DIR)/update-images.sh --pull-only
+
+update:
+	@$(SCRIPT_DIR)/update-images.sh
+
+clean:
+	@rm -rf /opt/matrix/config/*
+	@printf 'Removed runtime config files under /opt/matrix/config\n'
+
+uninstall:
+	@$(SCRIPT_DIR)/uninstall.sh
