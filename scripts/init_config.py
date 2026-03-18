@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 
@@ -61,22 +60,15 @@ def render_env(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Create a minimal .env for matrix-hs.")
-    parser.add_argument("--server-name")
-    parser.add_argument("--public-ip")
-    parser.add_argument("--tls-cert-path")
-    parser.add_argument("--tls-key-path")
-    parser.add_argument("--force", action="store_true", help="overwrite .env if it exists")
-    args = parser.parse_args()
-
-    if ENV_PATH.exists() and not args.force:
-        print(f"{ENV_PATH} already exists. Use --force to overwrite it.")
+    if ENV_PATH.exists():
+        print(f"{ENV_PATH} already exists.")
+        print("Remove it and run `make init-config` again.")
         return 1
 
-    server_name = args.server_name or prompt("Matrix domain", "matrix.example.com")
-    public_ip = args.public_ip or prompt("Public IP", "203.0.113.10")
-    cert_path = args.tls_cert_path or prompt("TLS cert path", "/root/fullchain.pem")
-    key_path = args.tls_key_path or prompt("TLS key path", "/root/privkey.pem")
+    server_name = prompt("Matrix domain", "matrix.example.com")
+    public_ip = prompt("Public IP", "203.0.113.10")
+    cert_path = prompt("TLS cert path", "/root/fullchain.pem")
+    key_path = prompt("TLS key path", "/root/privkey.pem")
 
     apt_mirror = ""
     docker_registry_mirror = ""
