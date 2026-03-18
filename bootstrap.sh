@@ -19,7 +19,7 @@ die() {
 
 usage() {
   cat <<'EOF'
-Usage: ./bootstrap.sh [--apt-mirror URL]
+Usage: ./bootstrap.sh
 
 This script prepares a raw Ubuntu 24.04 host to run the Makefile by installing:
   - make
@@ -31,11 +31,6 @@ This script prepares a raw Ubuntu 24.04 host to run the Makefile by installing:
 Interactive runs follow the guided bootstrap flow from the project docs:
   - DNS resolver
   - apt mirror base URL
-
-Apt mirror resolution order:
-  1. --apt-mirror
-  2. $APT_MIRROR
-  3. APT_MIRROR from .env if present
 EOF
 }
 
@@ -59,14 +54,8 @@ if ! command -v apt-get >/dev/null 2>&1; then
   die "apt-get is required."
 fi
 
-APT_MIRROR_ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --apt-mirror)
-      shift
-      [[ $# -gt 0 ]] || die "Missing value for --apt-mirror"
-      APT_MIRROR_ARG="$1"
-      ;;
     --help|-h)
       usage
       exit 0
@@ -89,11 +78,6 @@ fi
 [[ "${ID}" == "ubuntu" && "${VERSION_ID}" == "24.04" ]] || die "Ubuntu 24.04 is required."
 
 discover_apt_mirror() {
-  if [[ -n "${APT_MIRROR_ARG}" ]]; then
-    printf '%s\n' "${APT_MIRROR_ARG}"
-    return
-  fi
-
   if [[ -n "${APT_MIRROR:-}" ]]; then
     printf '%s\n' "${APT_MIRROR}"
     return
