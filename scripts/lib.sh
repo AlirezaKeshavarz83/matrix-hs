@@ -109,7 +109,6 @@ apply_defaults() {
   : "${APT_MIRROR:=}"
   : "${DOCKER_REGISTRY_MIRROR:=}"
   : "${IMAGE_REGISTRY_PREFIX:=}"
-  : "${DOCKER_COMPOSE_BINARY_PATH:=}"
 
   if [[ -n "${SERVER_NAME:-}" ]]; then
     : "${PUBLIC_BASEURL:=https://${SERVER_NAME}/}"
@@ -167,8 +166,7 @@ export_config_env() {
     RESTRICTED_NETWORK_MODE \
     APT_MIRROR \
     DOCKER_REGISTRY_MIRROR \
-    IMAGE_REGISTRY_PREFIX \
-    DOCKER_COMPOSE_BINARY_PATH
+    IMAGE_REGISTRY_PREFIX
 }
 
 set_env_value() {

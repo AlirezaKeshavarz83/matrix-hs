@@ -249,7 +249,7 @@ Check:
 - `APT_MIRROR`
 - `DOCKER_REGISTRY_MIRROR`
 - outbound connectivity from the VPS
-- whether the local Compose binary exists and is executable
+- whether the apt mirror actually contains both `docker.io` and `docker-compose-v2`
 
 ## System Clock Not Synchronized
 

@@ -17,7 +17,7 @@ If DNS and TLS are already prepared, the first deployment path is minutes, not h
 - Docker-based service management
 - health checks and `make doctor`
 - registration-token workflow for onboarding
-- restricted-network knobs for mirrors and local Compose plugin installation
+- restricted-network knobs for apt and registry mirrors
 - direct `docker compose` management from `/opt/matrix`
 
 ## What You Need
@@ -43,7 +43,7 @@ sudo make create-user
 sudo make create-registration-token
 ```
 
-If your network cannot reliably reach global package repositories or container registries, read [docs/mirrors.md](docs/mirrors.md) before `make install`. In restricted environments you will often need `APT_MIRROR`, `DOCKER_REGISTRY_MIRROR`, and a local `DOCKER_COMPOSE_BINARY_PATH`.
+If your network cannot reliably reach global package repositories or container registries, read [docs/mirrors.md](docs/mirrors.md) before `make install`. In restricted environments you will often need `APT_MIRROR`, `DOCKER_REGISTRY_MIRROR`, and sometimes `IMAGE_REGISTRY_PREFIX`.
 
 On a raw Ubuntu VM, `make` may not be installed yet. `bootstrap.sh` exists specifically to solve that first-step problem.
 

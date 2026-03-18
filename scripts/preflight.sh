@@ -22,11 +22,6 @@ assert_env_present TLS_CERT_PATH
 assert_env_present TLS_KEY_PATH
 assert_env_present TURN_PUBLIC_IP
 
-if [[ -n "${DOCKER_COMPOSE_BINARY_PATH:-}" ]]; then
-  [[ -f "${DOCKER_COMPOSE_BINARY_PATH}" ]] || die "Docker Compose binary not found: ${DOCKER_COMPOSE_BINARY_PATH}"
-  [[ -x "${DOCKER_COMPOSE_BINARY_PATH}" ]] || die "Docker Compose binary is not executable: ${DOCKER_COMPOSE_BINARY_PATH}"
-fi
-
 [[ -f "${TLS_CERT_PATH}" ]] || die "TLS certificate file not found: ${TLS_CERT_PATH}"
 [[ -f "${TLS_KEY_PATH}" ]] || die "TLS key file not found: ${TLS_KEY_PATH}"
 [[ "${PUBLIC_BASEURL}" == "https://${SERVER_NAME}/" ]] || die "PUBLIC_BASEURL must match https://${SERVER_NAME}/"
@@ -51,11 +46,7 @@ fi
 
 if command -v docker >/dev/null 2>&1; then
   docker info >/dev/null 2>&1 || die "Docker daemon is not reachable."
-  if ! docker compose version >/dev/null 2>&1; then
-    if [[ "${RESTRICTED_NETWORK_MODE:-false}" == "true" && -z "${DOCKER_COMPOSE_BINARY_PATH:-}" ]]; then
-      die "Restricted-network mode requires DOCKER_COMPOSE_BINARY_PATH when docker compose is not already installed."
-    fi
-  fi
+  docker compose version >/dev/null 2>&1 || die "docker compose is unavailable."
 fi
 
 log "Preflight checks passed."

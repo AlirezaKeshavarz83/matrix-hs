@@ -25,7 +25,7 @@ That directory contains both `docker-compose.yml` and the operational `.env` fil
 | --- | --- | --- | --- | --- | --- |
 | `make help` | lists supported targets | yes | `make help` | command summary printed | none |
 | `make init-config` | creates a minimal `.env` interactively | yes | `make init-config` | `.env` written with core inputs | existing `.env` already present |
-| `make install` | creates layout, installs packages, configures mirrors, enables service, runs preflight | yes | `sudo make install` | host prepared for deployment | missing mirrors, missing local Compose binary, unsupported OS |
+| `make install` | creates layout, installs packages, configures mirrors, enables service, runs preflight | yes | `sudo make install` | host prepared for deployment | missing mirrors, missing apt packages, unsupported OS |
 | `make preflight` | validates env, certs, ports, and Docker reachability | yes | `sudo make preflight` | prints success or exits with a clear error | cert mismatch, ports in use, bad base URL |
 | `make configure` | generates secrets, renders config, validates config | yes | `sudo make configure` | active runtime files under `/opt/matrix/config` and `/opt/matrix/.env` | bad cert paths, invalid nginx config, missing env |
 | `make up` | configures and starts the stack | yes | `sudo make up` | healthy containers | image pull failure, bad config, unhealthy services |

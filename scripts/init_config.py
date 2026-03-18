@@ -32,7 +32,6 @@ def render_env(server_name: str, public_ip: str, cert_path: str, key_path: str) 
             "APT_MIRROR=",
             "DOCKER_REGISTRY_MIRROR=",
             "IMAGE_REGISTRY_PREFIX=",
-            "DOCKER_COMPOSE_BINARY_PATH=",
             "",
         ]
     )

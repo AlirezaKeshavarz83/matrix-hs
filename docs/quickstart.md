@@ -47,7 +47,6 @@ If the server is on a restricted network, also set:
 RESTRICTED_NETWORK_MODE=true
 APT_MIRROR=http://mirror-linux.runflare.com
 DOCKER_REGISTRY_MIRROR=https://mirror-docker.runflare.com/
-DOCKER_COMPOSE_BINARY_PATH=/root/docker-compose-linux-x86_64
 ```
 
 ## 3. Install Host Prerequisites
@@ -60,9 +59,8 @@ What this does:
 
 - creates `/opt/matrix`
 - installs host packages
-- installs Docker from Ubuntu packages
+- installs Docker and Docker Compose v2 from Ubuntu packages
 - configures optional apt and Docker mirrors
-- installs the local Compose plugin if `DOCKER_COMPOSE_BINARY_PATH` is set
 - keeps generated passwords and secrets out of `.env`
 - enables the systemd unit
 - runs preflight checks

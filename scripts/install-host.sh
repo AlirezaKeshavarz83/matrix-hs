@@ -57,37 +57,6 @@ EOF
   fi
 }
 
-install_docker_compose_from_file() {
-  [[ -n "${DOCKER_COMPOSE_BINARY_PATH:-}" ]] || return 1
-  [[ -f "${DOCKER_COMPOSE_BINARY_PATH}" ]] || die "Docker Compose binary not found: ${DOCKER_COMPOSE_BINARY_PATH}"
-  [[ -x "${DOCKER_COMPOSE_BINARY_PATH}" ]] || die "Docker Compose binary is not executable: ${DOCKER_COMPOSE_BINARY_PATH}"
-
-  local plugin_dir
-  for plugin_dir in /usr/local/lib/docker/cli-plugins /usr/lib/docker/cli-plugins /usr/libexec/docker/cli-plugins; do
-    mkdir -p "${plugin_dir}"
-    install -m 0755 "${DOCKER_COMPOSE_BINARY_PATH}" "${plugin_dir}/docker-compose"
-  done
-
-  docker compose version >/dev/null 2>&1 || die "docker compose is unavailable after local plugin installation."
-}
-
-ensure_docker_compose() {
-  if docker compose version >/dev/null 2>&1; then
-    return 0
-  fi
-
-  if [[ -n "${DOCKER_COMPOSE_BINARY_PATH:-}" ]]; then
-    install_docker_compose_from_file
-    return 0
-  fi
-
-  if [[ "${RESTRICTED_NETWORK_MODE:-false}" == "true" ]]; then
-    die "docker compose is unavailable. Set DOCKER_COMPOSE_BINARY_PATH to a local Compose plugin binary."
-  fi
-
-  die "docker compose is unavailable. Set DOCKER_COMPOSE_BINARY_PATH or install the Compose plugin before continuing."
-}
-
 configure_firewall() {
   if ! command -v ufw >/dev/null 2>&1; then
     return 0
@@ -107,13 +76,13 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl jq openssl ufw gettext-base apache2-utils gnupg lsb-release software-properties-common docker.io
+apt-get install -y ca-certificates curl jq openssl ufw gettext-base apache2-utils gnupg lsb-release software-properties-common docker.io docker-compose-v2
 
 configure_docker_daemon
 systemctl daemon-reload
 systemctl enable docker
 systemctl restart docker
-ensure_docker_compose
+docker compose version >/dev/null 2>&1 || die "docker compose is unavailable after package installation."
 configure_firewall
 
 log "Host dependencies installed."
