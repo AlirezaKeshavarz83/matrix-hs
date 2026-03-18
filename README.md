@@ -46,6 +46,7 @@ sudo make create-registration-token
 If your network cannot reliably reach global package repositories or container registries, read [docs/mirrors.md](docs/mirrors.md) before `make install`. In restricted environments you will often need `APT_MIRROR`, `DOCKER_REGISTRY_MIRROR`, and sometimes `IMAGE_REGISTRY_PREFIX`.
 
 On a raw Ubuntu VM, `make` may not be installed yet. `bootstrap.sh` exists specifically to solve that first-step problem.
+During bootstrap, you can directly enter an optional DNS nameserver and apt mirror for constrained networks, or press Enter to skip either one.
 
 ## Required Inputs
 

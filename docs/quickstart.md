@@ -16,12 +16,6 @@ sudo ./bootstrap.sh
 make init-config
 ```
 
-If the host needs an apt mirror before it can even install `make`, run:
-
-```bash
-sudo ./bootstrap.sh --apt-mirror http://mirror-linux.runflare.com
-```
-
 `bootstrap.sh` installs the pre-`make` prerequisites only:
 
 - `make`
@@ -29,6 +23,13 @@ sudo ./bootstrap.sh --apt-mirror http://mirror-linux.runflare.com
 - `ca-certificates`
 - `curl`
 - `git`
+
+It also directly prompts for the constrained-network inputs most users care about first:
+
+- optional DNS nameserver for `systemd-resolved`
+- optional apt mirror base URL
+
+Press Enter to skip either one. If you do set a DNS nameserver, bootstrap writes it to `systemd-resolved`, restarts the service, and then checks whether `google.com` resolves.
 
 ## 2. Edit `.env`
 

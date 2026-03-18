@@ -8,7 +8,7 @@ Before `make`, a raw Ubuntu VM may need the bootstrap layer:
 sudo ./bootstrap.sh
 ```
 
-That script installs the small pre-`make` toolchain and can configure an apt mirror first.
+That script installs the small pre-`make` toolchain and interactively asks for the constrained-network inputs first: an optional `systemd-resolved` nameserver and an optional apt mirror.
 
 After `make configure` or `make up`, you can also work directly from:
 

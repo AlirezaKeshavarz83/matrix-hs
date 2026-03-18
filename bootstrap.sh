@@ -8,6 +8,10 @@ log() {
   printf '[matrix-hs bootstrap] %s\n' "$*"
 }
 
+warn() {
+  printf '[matrix-hs bootstrap] WARNING: %s\n' "$*" >&2
+}
+
 die() {
   printf '[matrix-hs bootstrap] ERROR: %s\n' "$*" >&2
   exit 1
@@ -24,11 +28,27 @@ This script prepares a raw Ubuntu 24.04 host to run the Makefile by installing:
   - curl
   - git
 
-Mirror resolution order:
+Interactive runs follow the guided bootstrap flow from the project docs:
+  - DNS resolver
+  - apt mirror base URL
+
+Apt mirror resolution order:
   1. --apt-mirror
   2. $APT_MIRROR
   3. APT_MIRROR from .env if present
 EOF
+}
+
+require_resolved() {
+  command -v resolvectl >/dev/null 2>&1 || {
+    warn "resolvectl is unavailable; skipping DNS action."
+    return 1
+  }
+
+  systemctl list-unit-files systemd-resolved.service >/dev/null 2>&1 || {
+    warn "systemd-resolved is unavailable; skipping DNS action."
+    return 1
+  }
 }
 
 if [[ "$(uname -s)" != "Linux" ]]; then
@@ -84,13 +104,114 @@ discover_apt_mirror() {
   fi
 }
 
-configure_apt_mirror() {
-  local mirror="$1"
-  [[ -n "${mirror}" ]] || return 0
+discover_current_dns_nameserver() {
+  if [[ -f /etc/systemd/resolved.conf ]]; then
+    awk -F= '
+      $1 == "DNS" {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2)
+        print $2
+        exit
+      }
+    ' /etc/systemd/resolved.conf
+  fi
+}
 
+print_intro() {
+  [[ -t 0 ]] || return 0
+
+  log "Bootstrap setup"
+  printf '\n'
+}
+
+prompt_dns_nameserver() {
+  local current_value="${1-}"
+
+  [[ -t 0 ]] || {
+    printf '\n'
+    return 0
+  }
+
+  printf 'DNS resolver\n' >&2
+  if [[ -n "${current_value}" ]]; then
+    printf 'Current: %s\n' "${current_value}" >&2
+  else
+    printf 'Current: unchanged\n' >&2
+  fi
+  printf '%s\n' "Enter a resolver IP, press Enter to leave it unchanged, or type reset to use the system default:" >&2
+
+  local reply
+  read -r -p "> " reply
+  printf '%s\n' "${reply}"
+}
+
+prompt_apt_mirror() {
+  local current_value="${1-}"
+
+  [[ -t 0 ]] || {
+    printf '\n'
+    return 0
+  }
+
+  printf 'Apt mirror\n' >&2
+  if [[ -n "${current_value}" ]]; then
+    printf 'Current: %s\n' "${current_value}" >&2
+  else
+    printf 'Current: none\n' >&2
+  fi
+  printf '%s\n' "Enter an apt mirror base URL, or press Enter to leave it unchanged:" >&2
+
+  local reply
+  read -r -p "> " reply
+  printf '%s\n' "${reply}"
+}
+
+set_dns_nameserver() {
+  local nameserver="$1"
+  require_resolved || return 0
+
+  log "Configuring systemd-resolved nameserver: ${nameserver}"
+
+  if [[ -f /etc/systemd/resolved.conf ]]; then
+    ${SUDO} cp -n /etc/systemd/resolved.conf /etc/systemd/resolved.conf.bootstrap.bak 2>/dev/null || true
+  fi
+
+  cat <<EOF | ${SUDO} tee /etc/systemd/resolved.conf >/dev/null
+[Resolve]
+DNS=${nameserver}
+EOF
+
+  ${SUDO} systemctl restart systemd-resolved
+}
+
+reset_dns_nameserver() {
+  require_resolved || return 0
+
+  if [[ -f /etc/systemd/resolved.conf ]]; then
+    ${SUDO} cp -n /etc/systemd/resolved.conf /etc/systemd/resolved.conf.bootstrap.bak 2>/dev/null || true
+  fi
+
+  cat <<'EOF' | ${SUDO} tee /etc/systemd/resolved.conf >/dev/null
+[Resolve]
+EOF
+
+  ${SUDO} systemctl restart systemd-resolved
+  log "DNS resolver reset to system default."
+}
+
+verify_dns_resolution() {
+  require_resolved || return 0
+
+  if resolvectl query google.com >/dev/null 2>&1; then
+    log "DNS resolution check succeeded for google.com."
+  else
+    warn "DNS resolution check failed for google.com."
+  fi
+}
+
+write_apt_mirror_sources() {
+  local mirror="$1"
   local mirror_root="${mirror%/}"
   local codename="${UBUNTU_CODENAME:-noble}"
-  log "Configuring apt mirror: ${mirror_root}"
 
   cat <<EOF | ${SUDO} tee /etc/apt/sources.list.d/matrix-hs-bootstrap-mirror.list >/dev/null
 # matrix-hs bootstrap mirror sources
@@ -115,15 +236,103 @@ EOF
   done
 }
 
-apt_mirror="$(discover_apt_mirror || true)"
-configure_apt_mirror "${apt_mirror}"
+print_install_summary() {
+  local dns_status="$1"
+  local apt_status="$2"
 
-log "Installing pre-make prerequisites."
+  printf 'Install summary\n'
+  printf '%s\n' \
+    "- DNS resolver: ${dns_status}" \
+    "- Apt mirror: ${apt_status}" \
+    "- Packages: make, python3, ca-certificates, curl, git"
+}
+
+confirm_continue() {
+  [[ -t 0 ]] || return 0
+
+  local reply
+  printf '\nContinue? [Y/n]\n'
+  read -r -p "> " reply
+  case "${reply}" in
+    ""|y|Y|yes|YES|Yes) ;;
+    *) die "Bootstrap cancelled." ;;
+  esac
+}
+
+current_dns_nameserver="$(discover_current_dns_nameserver || true)"
+current_apt_mirror="$(discover_apt_mirror || true)"
+
+print_intro
+dns_nameserver_input="$(prompt_dns_nameserver "${current_dns_nameserver}" || true)"
+printf '\n'
+apt_mirror_input="$(prompt_apt_mirror "${current_apt_mirror}" || true)"
+printf '\n'
+
+dns_summary=""
+apt_summary=""
+apt_mirror_active=""
+
+case "${dns_nameserver_input}" in
+  "")
+    log "DNS resolver unchanged."
+    if [[ -n "${current_dns_nameserver}" ]]; then
+      dns_summary="${current_dns_nameserver}"
+    else
+      dns_summary="unchanged"
+    fi
+    ;;
+  reset)
+    reset_dns_nameserver
+    dns_summary="system default"
+    ;;
+  *)
+    set_dns_nameserver "${dns_nameserver_input}"
+    dns_summary="${dns_nameserver_input}"
+    ;;
+esac
+
+verify_dns_resolution
+printf '\n'
+
+if [[ -n "${apt_mirror_input}" ]]; then
+  apt_mirror_active="${apt_mirror_input}"
+  log "Apt mirror selected: ${apt_mirror_active}"
+elif [[ -n "${current_apt_mirror}" ]]; then
+  apt_mirror_active="${current_apt_mirror}"
+  log "Apt mirror unchanged."
+else
+  log "Apt mirror unchanged."
+fi
+
+if [[ -n "${apt_mirror_active}" ]]; then
+  apt_summary="${apt_mirror_active}"
+else
+  apt_summary="skipped"
+fi
+
+printf '\n'
+print_install_summary "${dns_summary}" "${apt_summary}"
+confirm_continue
+printf '\n'
+
 export DEBIAN_FRONTEND=noninteractive
-${SUDO} apt-get update
+if [[ -n "${apt_mirror_active}" ]]; then
+  log "Step 1/3: writing apt mirror sources"
+  write_apt_mirror_sources "${apt_mirror_active}"
+  log "Step 2/3: updating apt package lists"
+  ${SUDO} apt-get update
+  log "Step 3/3: installing bootstrap packages"
+else
+  log "Step 1/2: updating apt package lists"
+  ${SUDO} apt-get update
+  log "Step 2/2: installing bootstrap packages"
+fi
+
 ${SUDO} apt-get install -y make python3 ca-certificates curl git
 
-log "Bootstrap complete. Next steps:"
+printf '\n'
+log "Bootstrap complete."
+log "Next steps:"
 printf '%s\n' \
   "  make init-config" \
   "  sudo make install"

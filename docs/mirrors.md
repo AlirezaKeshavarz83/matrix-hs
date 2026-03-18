@@ -32,11 +32,9 @@ Example:
 APT_MIRROR=http://mirror-linux.runflare.com
 ```
 
-If the VM is so minimal that even `make` is missing, use the same mirror in the bootstrap step:
+If the VM is so minimal that even `make` is missing, enter the same mirror in the interactive bootstrap prompt. The bootstrap script asks for an optional apt mirror base URL before it installs the pre-`make` packages.
 
-```bash
-sudo ./bootstrap.sh --apt-mirror http://mirror-linux.runflare.com
-```
+For automation, `bootstrap.sh --apt-mirror http://mirror-linux.runflare.com` is still supported.
 
 The installer rewrites Ubuntu archive and security sources to use that base mirror.
 
