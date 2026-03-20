@@ -10,4 +10,4 @@ systemctl disable --now matrix-stack.service || true
 rm -f /etc/systemd/system/matrix-stack.service
 systemctl daemon-reload
 
-log "Uninstalled matrix-hs service wiring. Data under ${MATRIX_ROOT} was left in place."
+log_success "Uninstalled matrix-hs service wiring. Data under $(log_value "${MATRIX_ROOT}") was left in place."

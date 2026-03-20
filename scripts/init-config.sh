@@ -9,9 +9,9 @@ prompt_yes_no() {
   local suffix
 
   if [[ "$default" == "true" ]]; then
-    suffix="[Y/n]"
+    suffix="[$(log_default 'Y')${COLOR_RESET}/n]"
   else
-    suffix="[y/N]"
+    suffix="[y/$(log_default 'N')${COLOR_RESET}]"
   fi
 
   while true; do
@@ -69,8 +69,8 @@ DOCKER_REGISTRY_MIRROR=${docker_registry_mirror}
 IMAGE_REGISTRY_PREFIX=${image_registry_prefix}
 EOF
 
-  log "Created ${REPO_ROOT}/.env"
-  log "Next: run sudo make install."
+  log_success "Created ${REPO_ROOT}/.env"
+  log_info "Next: run $(log_value 'sudo make install')."
 }
 
 run_init_config

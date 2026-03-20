@@ -88,5 +88,5 @@ systemctl restart docker
 docker compose version >/dev/null 2>&1 || die "docker compose is unavailable after package installation."
 configure_firewall
 
-log "Host dependencies installed."
-log "Place TLS files at ${TLS_SOURCE_CERT} and ${TLS_SOURCE_KEY}, or use make send-certs and make install-certs before rerunning make install if preflight fails."
+log_success "Host dependencies installed."
+log_info "Place TLS files at $(log_value "${TLS_SOURCE_CERT}") and $(log_value "${TLS_SOURCE_KEY}"), or use $(log_value 'make send-certs') and $(log_value 'make install-certs') before rerunning $(log_value 'make install') if preflight fails."

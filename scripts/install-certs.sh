@@ -52,8 +52,8 @@ else
   require_cmd install
 fi
 
-[[ -f "${cert_path}" ]] || die "Certificate file not found: ${cert_path}"
-[[ -f "${key_path}" ]] || die "Private key file not found: ${key_path}"
+[[ -f "${cert_path}" ]] || die "Certificate file not found: $(log_value "${cert_path}")"
+[[ -f "${key_path}" ]] || die "Private key file not found: $(log_value "${key_path}")"
 
 cert_pubkey="$(openssl x509 -in "${cert_path}" -pubkey -noout | openssl pkey -pubin -outform PEM 2>/dev/null)" || die "Unable to read public key from certificate."
 key_pubkey="$(openssl pkey -in "${key_path}" -pubout -outform PEM 2>/dev/null)" || die "Unable to read private key. Check format and permissions."
@@ -76,4 +76,4 @@ else
   chmod 0600 "${TLS_SOURCE_KEY}"
 fi
 
-log "Installed certificates into ${TLS_SOURCE_DIR}"
+log_success "Installed certificates into $(log_value "${TLS_SOURCE_DIR}")"

@@ -33,4 +33,4 @@ payload="$(jq -cn \
 
 admin_auth_curl PUT "/_synapse/admin/v2/users/${encoded_user_id}" "${payload}" >/dev/null
 
-log "User account ${user_id} created."
+log_success "User account $(log_value "${user_id}") created."

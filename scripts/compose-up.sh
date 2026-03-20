@@ -11,4 +11,4 @@ if [[ "${1:-}" == "--status" ]]; then
 fi
 
 compose_cmd up -d
-log "Compose stack started."
+log_success "Compose stack started."

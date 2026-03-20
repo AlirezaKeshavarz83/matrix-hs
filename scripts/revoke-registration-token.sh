@@ -16,4 +16,4 @@ fi
 
 [[ -n "${token}" ]] || die "Set TOKEN=<registration token>."
 admin_auth_curl DELETE "/_synapse/admin/v1/registration_tokens/${token}" >/dev/null
-log "Revoked token ${token}"
+log_success "Revoked token $(log_value "${token}")"

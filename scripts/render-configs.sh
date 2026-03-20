@@ -126,4 +126,4 @@ IMAGE_REGISTRY_PREFIX="$(quote_env_value "${IMAGE_REGISTRY_PREFIX}")"
 EOF
 chmod 0600 "${COMPOSE_ENV}"
 
-log "Rendered runtime configuration."
+log_success "Rendered runtime configuration."

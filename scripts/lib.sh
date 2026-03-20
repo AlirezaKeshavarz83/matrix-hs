@@ -28,16 +28,89 @@ SECRETS_ENV="${REPO_ROOT}/.secrets.env"
 LOCAL_STATE_ROOT="${REPO_ROOT:-${DEFAULT_REPO_ROOT}}"
 GEN_CERTS_STATE="${LOCAL_STATE_ROOT}/.gen-certs.env"
 
+# Color helpers
+NO_COLOR="${NO_COLOR:-}"
+if [[ -t 2 && -z "${NO_COLOR}" ]]; then
+  COLOR_ON=1
+else
+  COLOR_ON=0
+fi
+
+colorize() {
+  local style="$1"; shift
+  local text="$*"
+  if [[ "${COLOR_ON}" -eq 1 ]]; then
+    printf '\033[%sm%s\033[0m' "${style}" "${text}"
+  else
+    printf '%s' "${text}"
+  fi
+}
+
+colorize_inline() {
+  local style="$1"; shift
+  local text="$*"
+  if [[ "${COLOR_ON}" -eq 1 ]]; then
+    printf '\033[%sm%s' "${style}" "${text}"
+  else
+    printf '%s' "${text}"
+  fi
+}
+
+COLOR_RESET=''
+if [[ "${COLOR_ON}" -eq 1 ]]; then
+  COLOR_RESET=$'\033[0m'
+fi
+
+log_info() {
+  printf '%s%s%s\n' "$(colorize_inline '36' '[matrix-hs] INFO: ')" "$*" "${COLOR_RESET}"
+}
+
+log_success() {
+  printf '%s%s%s\n' "$(colorize_inline '32' '[matrix-hs] SUCCESS: ')" "$*" "${COLOR_RESET}"
+}
+
+log_warn() {
+  printf '%s%s%s\n' "$(colorize_inline '33' '[matrix-hs] WARNING: ')" "$*" "${COLOR_RESET}" >&2
+}
+
+log_error() {
+  printf '%s%s%s\n' "$(colorize_inline '31' '[matrix-hs] ERROR: ')" "$*" "${COLOR_RESET}" >&2
+}
+
+log_debug() {
+  if [[ "${DEBUG:-}" == '1' ]]; then
+    printf '%s%s%s\n' "$(colorize_inline '35' '[matrix-hs] DEBUG: ')" "$*" "${COLOR_RESET}"
+  fi
+}
+
+log_section() {
+  printf '%s\n' "$(colorize '34' "$*")"
+}
+
+log_key_value() {
+  local key="$1"; shift
+  local value="$*"
+  printf '%s %s%s\n' "$(colorize_inline '97' "${key}:")" "$(colorize_inline '96' "${value}")" "${COLOR_RESET}"
+}
+
+log_value() {
+  colorize_inline '96' "$*"
+}
+
+log_default() {
+  colorize_inline '90' "$*"
+}
+
 log() {
-  printf '[matrix-hs] %s\n' "$*"
+  log_info "$*"
 }
 
 warn() {
-  printf '[matrix-hs] WARNING: %s\n' "$*" >&2
+  log_warn "$*"
 }
 
 die() {
-  printf '[matrix-hs] ERROR: %s\n' "$*" >&2
+  log_error "$*"
   exit 1
 }
 
@@ -249,7 +322,7 @@ prompt_value() {
   fi
 
   if [[ -n "${default_value}" ]]; then
-    read -r -p "${prompt} [${default_value}]: " reply
+    read -r -p "${prompt} [$(log_default "${default_value}")${COLOR_RESET}]: " reply
     printf '%s' "${reply:-${default_value}}"
   else
     read -r -p "${prompt}: " reply
@@ -269,7 +342,7 @@ prompt_secret_value() {
   fi
 
   if [[ -n "${current_value}" ]]; then
-    read -r -s -p "${prompt} [leave blank to keep current]: " reply
+    read -r -s -p "${prompt} [$(log_default 'leave blank to keep current')${COLOR_RESET}]: " reply
     printf '\n' >&2
     if [[ -z "${reply}" ]]; then
       printf '%s' "${current_value}"

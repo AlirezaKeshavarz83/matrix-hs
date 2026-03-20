@@ -88,7 +88,7 @@ apex_domain="$(printf '%s' "${apex_domain}" | tr '[:upper:]' '[:lower:]')"
 apex_domain="${apex_domain%.}"
 [[ "${apex_domain}" == *.* ]] || die "Apex domain must be a valid domain name."
 
-log "Issuing certificate for ${apex_domain} and *.${apex_domain}"
+log_info "Issuing certificate for $(log_value "${apex_domain}") and $(log_value "*.${apex_domain}")"
 certbot certonly \
   --manual \
   --preferred-challenges dns \
@@ -97,20 +97,20 @@ certbot certonly \
   -d "*.${apex_domain}"
 
 live_dir="$(resolve_live_dir "${apex_domain}")"
-[[ -n "${live_dir}" ]] || die "Certbot completed, but no Let's Encrypt live directory was found for ${apex_domain}."
+[[ -n "${live_dir}" ]] || die "Certbot completed, but no Let's Encrypt live directory was found for $(log_value "${apex_domain}")."
 
 fullchain_path="${live_dir}/fullchain.pem"
 privkey_path="${live_dir}/privkey.pem"
-[[ -f "${fullchain_path}" ]] || die "Certificate file not found after issuance: ${fullchain_path}"
-[[ -f "${privkey_path}" ]] || die "Private key file not found after issuance: ${privkey_path}"
+[[ -f "${fullchain_path}" ]] || die "Certificate file not found after issuance: $(log_value "${fullchain_path}")"
+[[ -f "${privkey_path}" ]] || die "Private key file not found after issuance: $(log_value "${privkey_path}")"
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT
-can_stage_path "${fullchain_path}" "${tmp_dir}/fullchain.pem" || die "Issued certificate is not readable. Check ${fullchain_path} permissions."
-can_stage_path "${privkey_path}" "${tmp_dir}/privkey.pem" || die "Issued private key is not readable. Check ${privkey_path} permissions."
+can_stage_path "${fullchain_path}" "${tmp_dir}/fullchain.pem" || die "Issued certificate is not readable. Check $(log_value "${fullchain_path}") permissions."
+can_stage_path "${privkey_path}" "${tmp_dir}/privkey.pem" || die "Issued private key is not readable. Check $(log_value "${privkey_path}") permissions."
 
 persist_local_state_value "${GEN_CERTS_STATE}" "GEN_CERTS_APEX_DOMAIN" "${apex_domain}"
 persist_local_state_value "${GEN_CERTS_STATE}" "LETSENCRYPT_LIVE_DIR" "${live_dir}"
 
-log "Saved certificate metadata to ${GEN_CERTS_STATE}"
-log "Next: make send-certs TARGET=user@host"
+log_success "Saved certificate metadata to $(log_value "${GEN_CERTS_STATE}")"
+log_info "Next: $(log_value 'make send-certs TARGET=user@host')"

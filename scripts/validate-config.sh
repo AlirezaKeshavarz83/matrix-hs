@@ -8,7 +8,7 @@ require_cmd jq
 require_cmd docker
 export_effective_images
 
-[[ -f "${CONFIG_DIR}/synapse/homeserver.yaml" ]] || die "Generated Synapse config is missing."
+[[ -f "${CONFIG_DIR}/synapse/homeserver.yaml" ]] || die "Generated Synapse config is missing: $(log_value "${CONFIG_DIR}/synapse/homeserver.yaml")"
 grep -q '^server_name:' "${CONFIG_DIR}/synapse/homeserver.yaml" || die "Synapse config missing server_name."
 grep -q '^registration_requires_token: true' "${CONFIG_DIR}/synapse/homeserver.yaml" || die "Synapse token registration not enabled."
 grep -q '^turn_shared_secret:' "${CONFIG_DIR}/synapse/homeserver.yaml" || die "Synapse TURN secret missing."
@@ -34,4 +34,4 @@ docker run --rm \
   -v "${AUTH_DIR}:/etc/nginx/auth:ro" \
   "${NGINX_IMAGE_EFFECTIVE}" nginx -t >/dev/null
 
-log "Generated configuration validated."
+log_success "Generated configuration validated."

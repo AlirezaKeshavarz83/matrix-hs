@@ -11,4 +11,4 @@ if [[ "${1:-}" == "--pull-only" ]]; then
 fi
 
 compose_cmd up -d
-log "Images pulled and stack refreshed."
+log_success "Images pulled and stack refreshed."

@@ -60,7 +60,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     *)
-      printf '[matrix-hs] ERROR: Unknown argument: %s\n' "$1" >&2
+      log_error "Unknown argument: $1"
       exit 1
       ;;
   esac
@@ -70,12 +70,12 @@ if [[ -n "${cert_path}" && -z "${key_path}" ]] || [[ -z "${cert_path}" && -n "${
   die "--cert and --key must be provided together."
 fi
 [[ -n "${target}" ]] || {
-  printf '[matrix-hs] ERROR: --target is required.\n' >&2
+  log_error "--target is required."
   exit 1
 }
 
 if [[ -z "${cert_path}" ]]; then
-  [[ -f "${GEN_CERTS_STATE}" ]] || die "No saved gen-certs state found at ${GEN_CERTS_STATE}. Pass --cert and --key or run make gen-certs first."
+  [[ -f "${GEN_CERTS_STATE}" ]] || die "No saved gen-certs state found at $(log_value "${GEN_CERTS_STATE}"). Pass --cert and --key or run make gen-certs first."
   apex_domain="$(read_state_value "GEN_CERTS_APEX_DOMAIN")"
   live_dir="$(read_state_value "LETSENCRYPT_LIVE_DIR")"
   [[ -n "${apex_domain}" ]] || die "Saved gen-certs state is missing GEN_CERTS_APEX_DOMAIN."
@@ -105,12 +105,12 @@ stage_local_file() {
   fi
 
   command -v sudo >/dev/null 2>&1 || {
-    printf '[matrix-hs] ERROR: Cannot read %s and sudo is unavailable.\n' "${source_path}" >&2
+    log_error "Cannot read $(log_value "${source_path}") and sudo is unavailable."
     exit 1
   }
 
   sudo cp -L "${source_path}" "${dest_path}" 2>/dev/null || {
-    printf '[matrix-hs] ERROR: Failed to copy %s. Check the path and permissions.\n' "${source_path}" >&2
+    log_error "Failed to copy $(log_value "${source_path}"). Check the path and permissions."
     exit 1
   }
   sudo chown "$(id -un)":"$(id -gn)" "${dest_path}"
@@ -125,5 +125,5 @@ scp "${stage_dir}/fullchain.pem" "${target}:${remote_tmp}/fullchain.pem"
 scp "${stage_dir}/privkey.pem" "${target}:${remote_tmp}/privkey.pem"
 ssh "${target}" "sudo mkdir -p /etc/matrix/certs && sudo cp '${remote_tmp}/fullchain.pem' /etc/matrix/certs/fullchain.pem && sudo cp '${remote_tmp}/privkey.pem' /etc/matrix/certs/privkey.pem"
 
-printf '[matrix-hs] Sent certificates to %s:/etc/matrix/certs\n' "${target}"
-printf '[matrix-hs] Next on the remote host: sudo make install-certs\n'
+log_success "Sent certificates to $(log_value "${target}:/etc/matrix/certs")"
+log_info "Next on the remote host: $(log_value 'sudo make install-certs')"

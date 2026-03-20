@@ -20,7 +20,7 @@ ensure_secret() {
   current="$(get_env_value "${SECRETS_ENV}" "${key}")"
   if [[ -z "${current}" ]]; then
     set_env_value "${SECRETS_ENV}" "${key}" "$(generate_secret)"
-    log "Generated ${key}"
+    log_info "Generated $(log_value "${key}")"
   fi
 }
 

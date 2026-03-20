@@ -40,4 +40,4 @@ persist_env_value ADMIN_LOCALPART "${admin_localpart}"
 persist_env_value ADMIN_DISPLAY_NAME "${admin_display_name}"
 persist_env_value ADMIN_PASSWORD "${admin_password}"
 
-log "Admin account ${admin_localpart} created."
+log_success "Admin account $(log_value "${admin_localpart}") created."

@@ -46,4 +46,4 @@ if command -v systemctl >/dev/null 2>&1; then
   systemctl enable matrix-stack.service >/dev/null 2>&1 || true
 fi
 
-log "Ensured layout under ${MATRIX_ROOT}"
+log_success "Ensured layout under $(log_value "${MATRIX_ROOT}")"
