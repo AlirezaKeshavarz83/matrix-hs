@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(cd "$(dirname "$0")" && pwd)/lib.sh"
+
 usage() {
-  cat <<'EOF'
-Usage: send-certs.sh --cert /path/to/fullchain.pem --key /path/to/privkey.pem --target user@host
+  cat <<EOF
+Usage: $(basename "$0") [--cert /path/to/fullchain.pem --key /path/to/privkey.pem] --target user@host
 
 Copies local certificate files into /etc/matrix/certs on a remote host.
 Run make install-certs on the host afterwards to validate and normalize them.
+
+If --cert and --key are omitted, the script reuses the last successful
+make gen-certs result saved in:
+  ${GEN_CERTS_STATE}
 
 If the local source files are not readable by the current user, the script will
 try to stage them through sudo before sending them.
@@ -16,6 +22,24 @@ EOF
 cert_path=""
 key_path=""
 target=""
+
+read_state_value() {
+  local key="$1"
+
+  [[ -f "${GEN_CERTS_STATE}" ]] || return 1
+
+  if [[ -r "${GEN_CERTS_STATE}" ]]; then
+    get_env_value "${GEN_CERTS_STATE}" "${key}"
+    return 0
+  fi
+
+  if command -v sudo >/dev/null 2>&1; then
+    sudo awk -F= -v key="${key}" '$1 == key { sub(/^[^=]*=/, "", $0); print $0; exit }' "${GEN_CERTS_STATE}" 2>/dev/null
+    return 0
+  fi
+
+  return 1
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -42,18 +66,23 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -n "${cert_path}" ]] || {
-  printf '[matrix-hs] ERROR: --cert is required.\n' >&2
-  exit 1
-}
-[[ -n "${key_path}" ]] || {
-  printf '[matrix-hs] ERROR: --key is required.\n' >&2
-  exit 1
-}
+if [[ -n "${cert_path}" && -z "${key_path}" ]] || [[ -z "${cert_path}" && -n "${key_path}" ]]; then
+  die "--cert and --key must be provided together."
+fi
 [[ -n "${target}" ]] || {
   printf '[matrix-hs] ERROR: --target is required.\n' >&2
   exit 1
 }
+
+if [[ -z "${cert_path}" ]]; then
+  [[ -f "${GEN_CERTS_STATE}" ]] || die "No saved gen-certs state found at ${GEN_CERTS_STATE}. Pass --cert and --key or run make gen-certs first."
+  apex_domain="$(read_state_value "GEN_CERTS_APEX_DOMAIN")"
+  live_dir="$(read_state_value "LETSENCRYPT_LIVE_DIR")"
+  [[ -n "${apex_domain}" ]] || die "Saved gen-certs state is missing GEN_CERTS_APEX_DOMAIN."
+  [[ -n "${live_dir}" ]] || live_dir="/etc/letsencrypt/live/${apex_domain}"
+  cert_path="${live_dir}/fullchain.pem"
+  key_path="${live_dir}/privkey.pem"
+fi
 
 stage_dir="$(mktemp -d)"
 remote_tmp=""

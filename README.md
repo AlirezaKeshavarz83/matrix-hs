@@ -31,14 +31,25 @@ If DNS and TLS are already prepared, the first deployment path is minutes, not h
 
 ## Fastest Path
 
-If the certificate files are on a second machine, use this split flow:
+If the certificate must be issued on a second machine, use this split flow:
 
 <table>
 <tr>
-<th>Host Device</th>
 <th>Internet Device</th>
+<th>Host Device</th>
 </tr>
 <tr>
+<td>
+
+```bash
+git clone <repo-url> matrix-hs
+cd matrix-hs
+./bootstrap.sh
+make gen-certs
+make send-certs TARGET=youruser@your-vps
+```
+
+</td>
 <td>
 
 ```bash
@@ -53,15 +64,6 @@ sudo make up
 sudo make create-admin
 sudo make create-user
 sudo make create-registration-token
-```
-
-</td>
-<td>
-
-```bash
-git clone <repo-url> matrix-hs
-cd matrix-hs
-make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=youruser@your-vps
 ```
 
 </td>
@@ -96,7 +98,7 @@ Place the files there before `sudo make install`. If they are missing, `make ins
 You can either:
 
 - copy them there yourself, then run `sudo make install-certs`, then `sudo make install`
-- run `make send-certs` from another machine, then run `sudo make install-certs` on the host
+- run `make gen-certs`, then `make send-certs TARGET=...` from another machine, then run `sudo make install-certs` on the host
 - run `sudo make install-certs CERT=... KEY=...` on the host if the source files are already present elsewhere on that machine
 - run `sudo make install-certs` with no args if the files are already at `/etc/matrix/certs/`
 
@@ -116,7 +118,7 @@ v1 includes:
 
 - one host
 - one domain
-- manual TLS certificates
+- manual DNS-challenge certificate issuance helper
 - native Sliding Sync in Synapse
 - NGINX as the front door
 - Synapse Admin protected behind NGINX
@@ -125,7 +127,8 @@ v1 includes:
 
 v1 does not include:
 
-- automatic Let's Encrypt
+- automatic DNS-provider ACME integration
+- unattended certificate renewal
 - backups
 - workers or horizontal scaling
 - Redis

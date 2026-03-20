@@ -2,11 +2,11 @@
 
 ## Why Manual Certificates?
 
-Because v1 optimizes for predictable deployment and avoids shipping ACME automation before the base stack is solid.
+Because v1 optimizes for predictable deployment and avoids shipping DNS-provider automation before the base stack is solid.
 
 ## Why Not Automatic Let's Encrypt?
 
-It adds more moving parts, DNS assumptions, and edge cases. Manual certs keep v1 smaller and more predictable.
+This repo now helps with manual Certbot DNS challenge, but not provider APIs or unattended renewal. Full automation adds more moving parts, DNS assumptions, and edge cases.
 
 ## Why NGINX?
 

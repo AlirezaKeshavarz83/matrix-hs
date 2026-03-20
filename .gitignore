@@ -1,6 +1,7 @@
 # Local operator input and generated secrets
 .env
 .secrets.env
+.gen-certs.env
 
 # Debug bundles and archives
 *.tar.gz

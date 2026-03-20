@@ -1,6 +1,6 @@
 # Certificates
 
-Certificate handling is one of the easiest ways to break the deployment. This repo does not automate certificate issuance in v1, but it does standardize where imported certs live on the host.
+Certificate handling is one of the easiest ways to break the deployment. This repo does not automate DNS-provider integration or renewal in v1, but it does standardize where imported certs live on the host and includes a helper for manual Certbot DNS challenge issuance.
 
 ## What Files You Need
 
@@ -88,17 +88,23 @@ The supported remote issuance path in this repo is DNS challenge on the internet
 
 Use this if you control DNS and do not want to move the main hostname temporarily.
 
-Generic manual Certbot flow on the internet machine:
+Repo-supported helper flow on the internet machine:
 
 ```bash
-sudo certbot certonly --manual --preferred-challenges dns -d example.com
+./bootstrap.sh
+make gen-certs
 ```
 
-Certbot will ask you to create a TXT record under `_acme-challenge.example.com`.
+`make gen-certs` prompts for a domain or hostname, normalizes it to an apex domain, asks you to confirm or correct the apex guess, and then runs Certbot for both:
+
+- `example.com`
+- `*.example.com`
+
+Certbot will ask you to create TXT records under `_acme-challenge.example.com`.
 
 General flow:
 
-1. run Certbot on the internet machine
+1. run `make gen-certs` on the internet machine
 2. create the TXT record in your DNS provider panel
 3. wait for propagation
 4. let Certbot finish
@@ -108,54 +114,17 @@ General flow:
 
 Do not assume your normal user can read `/etc/letsencrypt` directly. On many systems those files or their parent directories are root-owned.
 
-The safest blind-follow path is:
-
-1. resolve and copy the certificate files into a temporary directory you control on the internet machine
-2. lock down the private key permissions there
-3. transfer those temporary files to the Matrix host
-4. delete the temporary copies
-
-### Step 5A: Prepare Transfer Files On The Internet Machine
-
-On the internet machine:
-
-```bash
-mkdir -p ~/matrix-cert-transfer
-sudo cp -L /etc/letsencrypt/live/example.com/fullchain.pem ~/matrix-cert-transfer/fullchain.pem
-sudo cp -L /etc/letsencrypt/live/example.com/privkey.pem ~/matrix-cert-transfer/privkey.pem
-sudo chown "$USER":"$USER" ~/matrix-cert-transfer/fullchain.pem ~/matrix-cert-transfer/privkey.pem
-chmod 644 ~/matrix-cert-transfer/fullchain.pem
-chmod 600 ~/matrix-cert-transfer/privkey.pem
-```
-
-Why `cp -L`:
-
-- Let's Encrypt paths are often symlinks
-- `cp -L` copies the real file contents instead of the symlink itself
-
-Verify the files now exist:
-
-```bash
-ls -l ~/matrix-cert-transfer
-```
-
-You should see:
-
-- `~/matrix-cert-transfer/fullchain.pem`
-- `~/matrix-cert-transfer/privkey.pem`
-
-### Step 5B: Transfer The Files To The Matrix Host
+### Step 5A: Transfer The Files To The Matrix Host
 
 From the machine that currently has the files:
 
 ```bash
-make send-certs \
-  CERT=~/matrix-cert-transfer/fullchain.pem \
-  KEY=~/matrix-cert-transfer/privkey.pem \
-  TARGET=youruser@your-matrix-host
+make send-certs TARGET=youruser@your-matrix-host
 ssh youruser@your-matrix-host
 sudo make install-certs
 ```
+
+After `make gen-certs`, `make send-certs` automatically reuses the last successful Let’s Encrypt live certificate path saved in `.gen-certs.env`.
 
 If you do not use `make send-certs`, you can copy the files there yourself and then run:
 
@@ -166,19 +135,11 @@ sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem
 
 `make send-certs` only places the files on the remote host. `make install-certs` is the step that validates them and normalizes ownership and permissions.
 
-### Step 5C: Clean Up The Temporary Copy On The Internet Machine
-
-After you verify the files arrived on the Matrix host, remove the temporary transfer directory on the internet machine:
-
-```bash
-rm -rf ~/matrix-cert-transfer
-```
-
 Important notes:
 
-- the certificate must be issued for the exact `SERVER_NAME`
+- the certificate must include the exact `SERVER_NAME`; `make gen-certs` issues both the apex and wildcard names together
 - the private key is sensitive; transfer it only over trusted channels
-- if you use Let's Encrypt paths, copy the resolved files, not broken symlinks
+- Let's Encrypt paths are often symlinks; `make send-certs` resolves them with `cp -L`
 
 ## Where To Put Them
 
@@ -236,30 +197,30 @@ sudo make install-certs
 If the files are on another machine:
 
 ```bash
-make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=youruser@your-vps
+make send-certs TARGET=youruser@your-vps
 ssh youruser@your-vps
 sudo make install-certs
 ```
 
-If the source paths are symlinks, resolve them before sending:
+If you want to bypass the saved `gen-certs` state, the explicit form still works:
 
 ```bash
 make send-certs \
-  CERT="$(readlink -f /etc/letsencrypt/live/example.com/fullchain.pem)" \
-  KEY="$(readlink -f /etc/letsencrypt/live/example.com/privkey.pem)" \
+  CERT=/path/to/fullchain.pem \
+  KEY=/path/to/privkey.pem \
   TARGET=youruser@your-vps
 ```
 
 ## Wildcard Guidance
 
-An apex-only certificate is still supported.
-
-If you want one certificate for both the apex and wildcard hostnames, the certificate should include both:
+The `make gen-certs` helper always issues one certificate containing both:
 
 - `example.com`
 - `*.example.com`
 
 `*.example.com` alone does not cover `example.com`.
+
+An apex-only certificate is still supported if you import your own files manually instead of using `make gen-certs`.
 
 The storage path does not affect wildcard support. A wildcard certificate can still be installed as:
 
@@ -289,8 +250,8 @@ v1 does not:
 
 - request certificates
 - renew certificates
-- integrate with Let's Encrypt
+- integrate with DNS-provider APIs
 - fix broken chains
 - automate ACME DNS record creation or challenge completion
 
-It standardizes the host path under `/etc/matrix/certs`, provides optional placement with `make send-certs`, requires `make install-certs` as the local activation step, checks the cert and key match during `make install-certs` and preflight, and copies them into the runtime directory.
+It standardizes the host path under `/etc/matrix/certs`, provides manual DNS-challenge issuance with `make gen-certs`, provides placement with `make send-certs`, requires `make install-certs` as the local activation step, checks the cert and key match during `make install-certs` and preflight, and copies them into the runtime directory.

@@ -25,6 +25,8 @@ AUTH_DIR="${MATRIX_ROOT}/auth"
 BIN_DIR="${MATRIX_ROOT}/bin"
 LOGS_DIR="${MATRIX_ROOT}/logs"
 SECRETS_ENV="${REPO_ROOT}/.secrets.env"
+LOCAL_STATE_ROOT="${REPO_ROOT:-${DEFAULT_REPO_ROOT}}"
+GEN_CERTS_STATE="${LOCAL_STATE_ROOT}/.gen-certs.env"
 
 log() {
   printf '[matrix-hs] %s\n' "$*"
@@ -195,6 +197,19 @@ get_env_value() {
   local file="$1"
   local key="$2"
   awk -F= -v key="${key}" '$1 == key { sub(/^[^=]*=/, "", $0); print $0; exit }' "${file}"
+}
+
+persist_local_state_value() {
+  local file="$1"
+  local key="$2"
+  local value="$3"
+
+  touch "${file}"
+  set_env_value "${file}" "${key}" "${value}"
+  if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
+    chown "${SUDO_UID}:${SUDO_GID}" "${file}"
+  fi
+  chmod 0644 "${file}"
 }
 
 persist_env_value() {

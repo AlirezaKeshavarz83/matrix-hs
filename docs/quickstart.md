@@ -65,7 +65,7 @@ If the files are already on the VPS:
 sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem
 ```
 
-If the files are on another machine:
+If the files must be issued on another machine:
 
 <table>
 <tr>
@@ -84,7 +84,11 @@ sudo make install-certs
 <td>
 
 ```bash
-make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=youruser@your-vps
+git clone <repo-url> matrix-hs
+cd matrix-hs
+./bootstrap.sh
+make gen-certs
+make send-certs TARGET=youruser@your-vps
 ```
 
 </td>
@@ -95,6 +99,12 @@ If you copied the files into `/etc/matrix/certs/` manually, still run:
 
 ```bash
 sudo make install-certs
+```
+
+If you want to bypass the saved `gen-certs` result, the explicit form still works:
+
+```bash
+make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=youruser@your-vps
 ```
 
 ## 4. Install Host Prerequisites
