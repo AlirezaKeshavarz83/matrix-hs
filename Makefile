@@ -33,7 +33,7 @@ help:
 	'  uninstall                   Stop services and remove installed service wiring'
 
 init-config:
-	@python3 $(SCRIPT_DIR)/init_config.py
+	@$(SCRIPT_DIR)/init-config.sh
 
 gen-certs:
 	@$(SCRIPT_DIR)/gen-certs.sh
