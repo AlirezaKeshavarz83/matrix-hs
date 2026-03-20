@@ -38,8 +38,8 @@ Symptom:
 
 Check:
 
-- certificate path in `.env`
-- key path in `.env`
+- `/etc/matrix/certs/fullchain.pem`
+- `/etc/matrix/certs/privkey.pem`
 - file readability by root
 - certificate hostname
 
@@ -52,9 +52,9 @@ Symptom:
 Fix:
 
 ```bash
-sudo chown root:root /path/to/fullchain.pem /path/to/privkey.pem
-sudo chmod 644 /path/to/fullchain.pem
-sudo chmod 600 /path/to/privkey.pem
+sudo chown root:root /etc/matrix/certs/fullchain.pem /etc/matrix/certs/privkey.pem
+sudo chmod 644 /etc/matrix/certs/fullchain.pem
+sudo chmod 600 /etc/matrix/certs/privkey.pem
 ```
 
 ## Cert And Key Mismatch
@@ -62,8 +62,8 @@ sudo chmod 600 /path/to/privkey.pem
 Check:
 
 ```bash
-openssl x509 -in /path/to/fullchain.pem -pubkey -noout | openssl pkey -pubin -outform PEM > /tmp/cert.pub
-openssl pkey -in /path/to/privkey.pem -pubout -outform PEM > /tmp/key.pub
+openssl x509 -in /etc/matrix/certs/fullchain.pem -pubkey -noout | openssl pkey -pubin -outform PEM > /tmp/cert.pub
+openssl pkey -in /etc/matrix/certs/privkey.pem -pubout -outform PEM > /tmp/key.pub
 diff -u /tmp/cert.pub /tmp/key.pub
 ```
 

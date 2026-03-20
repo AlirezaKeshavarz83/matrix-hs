@@ -1,6 +1,6 @@
 # Certificates
 
-Certificate handling is one of the easiest ways to break the deployment. This repo does not automate certificate issuance in v1. You must provide working files yourself.
+Certificate handling is one of the easiest ways to break the deployment. This repo does not automate certificate issuance in v1, but it does standardize where imported certs live on the host.
 
 ## What Files You Need
 
@@ -11,6 +11,24 @@ Expected formats:
 
 - PEM-encoded certificate chain
 - PEM-encoded private key
+
+## Standard Host Path
+
+This repo expects the source certificate files at:
+
+- `/etc/matrix/certs/fullchain.pem`
+- `/etc/matrix/certs/privkey.pem`
+
+You do not configure these paths in `.env`.
+
+The normal flow is:
+
+1. place or send the certificate files to `/etc/matrix/certs`
+2. run `sudo make install-certs`
+3. run `sudo make install`
+4. run `sudo make up`
+
+The install flow then copies those source files into `/opt/matrix/certs` for the running NGINX container.
 
 ## Certificate Acquisition Scenarios
 
@@ -25,29 +43,30 @@ Typical flow:
 1. SSH into the Matrix host
 2. install Certbot or your preferred ACME client
 3. issue the certificate for `SERVER_NAME`
-4. point `.env` at the resulting `fullchain.pem` and `privkey.pem`
+4. install the resulting `fullchain.pem` and `privkey.pem` into `/etc/matrix/certs/`
 
 Example with Certbot on the host:
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y certbot
-sudo certbot certonly --standalone -d matrix.example.com
+sudo certbot certonly --standalone -d example.com
 ```
 
 Typical output paths:
 
 ```text
-/etc/letsencrypt/live/matrix.example.com/fullchain.pem
-/etc/letsencrypt/live/matrix.example.com/privkey.pem
+/etc/letsencrypt/live/example.com/fullchain.pem
+/etc/letsencrypt/live/example.com/privkey.pem
 ```
 
-Then set:
+Then install them on the host:
 
-```env
-TLS_CERT_PATH=/etc/letsencrypt/live/matrix.example.com/fullchain.pem
-TLS_KEY_PATH=/etc/letsencrypt/live/matrix.example.com/privkey.pem
+```bash
+sudo make install-certs CERT=/etc/letsencrypt/live/example.com/fullchain.pem KEY=/etc/letsencrypt/live/example.com/privkey.pem
 ```
+
+In the default topology, the certificate must cover the apex domain because the web client, Matrix APIs, `.well-known`, and federation hostname all use `example.com`.
 
 This is the simpler path when the host can reach certificate services and complete the challenge.
 
@@ -72,10 +91,10 @@ Use this if you control DNS and do not want to move the main hostname temporaril
 Generic manual Certbot flow on the internet machine:
 
 ```bash
-sudo certbot certonly --manual --preferred-challenges dns -d matrix.example.com
+sudo certbot certonly --manual --preferred-challenges dns -d example.com
 ```
 
-Certbot will ask you to create a TXT record under `_acme-challenge.matrix.example.com`.
+Certbot will ask you to create a TXT record under `_acme-challenge.example.com`.
 
 General flow:
 
@@ -102,8 +121,8 @@ On the internet machine:
 
 ```bash
 mkdir -p ~/matrix-cert-transfer
-sudo cp -L /etc/letsencrypt/live/matrix.example.com/fullchain.pem ~/matrix-cert-transfer/fullchain.pem
-sudo cp -L /etc/letsencrypt/live/matrix.example.com/privkey.pem ~/matrix-cert-transfer/privkey.pem
+sudo cp -L /etc/letsencrypt/live/example.com/fullchain.pem ~/matrix-cert-transfer/fullchain.pem
+sudo cp -L /etc/letsencrypt/live/example.com/privkey.pem ~/matrix-cert-transfer/privkey.pem
 sudo chown "$USER":"$USER" ~/matrix-cert-transfer/fullchain.pem ~/matrix-cert-transfer/privkey.pem
 chmod 644 ~/matrix-cert-transfer/fullchain.pem
 chmod 600 ~/matrix-cert-transfer/privkey.pem
@@ -127,46 +146,32 @@ You should see:
 
 ### Step 5B: Transfer The Files To The Matrix Host
 
-If you can SSH directly as `root` to the Matrix host:
+From the machine that currently has the files:
 
 ```bash
-scp ~/matrix-cert-transfer/fullchain.pem root@your-matrix-host:/root/fullchain.pem
-scp ~/matrix-cert-transfer/privkey.pem root@your-matrix-host:/root/privkey.pem
-```
-
-If you SSH as a normal user on the Matrix host instead:
-
-```bash
-scp ~/matrix-cert-transfer/fullchain.pem youruser@your-matrix-host:/tmp/fullchain.pem
-scp ~/matrix-cert-transfer/privkey.pem youruser@your-matrix-host:/tmp/privkey.pem
+make send-certs \
+  CERT=~/matrix-cert-transfer/fullchain.pem \
+  KEY=~/matrix-cert-transfer/privkey.pem \
+  TARGET=youruser@your-matrix-host
 ssh youruser@your-matrix-host
-sudo mv /tmp/fullchain.pem /root/fullchain.pem
-sudo mv /tmp/privkey.pem /root/privkey.pem
+sudo make install-certs
 ```
 
-### Step 5C: Fix Permissions On The Matrix Host
-
-On the Matrix host:
+If you do not use `make send-certs`, you can copy the files there yourself and then run:
 
 ```bash
-sudo chown root:root /root/fullchain.pem /root/privkey.pem
-sudo chmod 644 /root/fullchain.pem
-sudo chmod 600 /root/privkey.pem
+ssh youruser@your-matrix-host
+sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem
 ```
 
-### Step 5D: Clean Up The Temporary Copy On The Internet Machine
+`make send-certs` only places the files on the remote host. `make install-certs` is the step that validates them and normalizes ownership and permissions.
+
+### Step 5C: Clean Up The Temporary Copy On The Internet Machine
 
 After you verify the files arrived on the Matrix host, remove the temporary transfer directory on the internet machine:
 
 ```bash
 rm -rf ~/matrix-cert-transfer
-```
-
-### Step 5E: Point `.env` At The Copied Files
-
-```env
-TLS_CERT_PATH=/root/fullchain.pem
-TLS_KEY_PATH=/root/privkey.pem
 ```
 
 Important notes:
@@ -177,14 +182,7 @@ Important notes:
 
 ## Where To Put Them
 
-The repo reads whatever paths you set in `.env`:
-
-```env
-TLS_CERT_PATH=/root/fullchain.pem
-TLS_KEY_PATH=/root/privkey.pem
-```
-
-During `make configure`, those files are copied into:
+During `make configure`, the source files are copied from `/etc/matrix/certs` into:
 
 - `/opt/matrix/certs/fullchain.pem`
 - `/opt/matrix/certs/privkey.pem`
@@ -196,9 +194,9 @@ The source files must be readable by root because the install flow runs under `s
 Reasonable source permissions:
 
 ```bash
-sudo chown root:root /root/fullchain.pem /root/privkey.pem
-sudo chmod 644 /root/fullchain.pem
-sudo chmod 600 /root/privkey.pem
+sudo chown root:root /etc/matrix/certs/fullchain.pem /etc/matrix/certs/privkey.pem
+sudo chmod 644 /etc/matrix/certs/fullchain.pem
+sudo chmod 600 /etc/matrix/certs/privkey.pem
 ```
 
 The repo then enforces safe permissions on the copied files under `/opt/matrix/certs`.
@@ -208,8 +206,8 @@ The repo then enforces safe permissions on the copied files under `/opt/matrix/c
 Run this on the VPS before `make install`:
 
 ```bash
-openssl x509 -in /root/fullchain.pem -pubkey -noout | openssl pkey -pubin -outform PEM > /tmp/cert.pub
-openssl pkey -in /root/privkey.pem -pubout -outform PEM > /tmp/key.pub
+openssl x509 -in /etc/matrix/certs/fullchain.pem -pubkey -noout | openssl pkey -pubin -outform PEM > /tmp/cert.pub
+openssl pkey -in /etc/matrix/certs/privkey.pem -pubout -outform PEM > /tmp/key.pub
 diff -u /tmp/cert.pub /tmp/key.pub
 ```
 
@@ -218,37 +216,61 @@ If `diff` shows no output, the certificate and key match.
 Also verify the certificate contains the correct hostname:
 
 ```bash
-openssl x509 -in /root/fullchain.pem -noout -text | grep -A1 "Subject Alternative Name"
+openssl x509 -in /etc/matrix/certs/fullchain.pem -noout -text | grep -A1 "Subject Alternative Name"
 ```
 
-## SCP Examples
+## Copy Examples
 
-Copy from your local machine to the VPS:
+If the files already exist on the VPS:
 
 ```bash
-scp fullchain.pem root@your-vps:/root/fullchain.pem
-scp privkey.pem root@your-vps:/root/privkey.pem
+sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem
 ```
 
-Copy from another Linux machine where the cert already exists:
+If the files are already at `/etc/matrix/certs/`:
 
 ```bash
-scp /etc/letsencrypt/live/matrix.example.com/fullchain.pem root@your-vps:/root/fullchain.pem
-scp /etc/letsencrypt/live/matrix.example.com/privkey.pem root@your-vps:/root/privkey.pem
+sudo make install-certs
 ```
 
-If the source paths are symlinks, copy the real files instead:
+If the files are on another machine:
 
 ```bash
-scp "$(readlink -f /etc/letsencrypt/live/matrix.example.com/fullchain.pem)" root@your-vps:/root/fullchain.pem
-scp "$(readlink -f /etc/letsencrypt/live/matrix.example.com/privkey.pem)" root@your-vps:/root/privkey.pem
+make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=youruser@your-vps
+ssh youruser@your-vps
+sudo make install-certs
 ```
+
+If the source paths are symlinks, resolve them before sending:
+
+```bash
+make send-certs \
+  CERT="$(readlink -f /etc/letsencrypt/live/example.com/fullchain.pem)" \
+  KEY="$(readlink -f /etc/letsencrypt/live/example.com/privkey.pem)" \
+  TARGET=youruser@your-vps
+```
+
+## Wildcard Guidance
+
+An apex-only certificate is still supported.
+
+If you want one certificate for both the apex and wildcard hostnames, the certificate should include both:
+
+- `example.com`
+- `*.example.com`
+
+`*.example.com` alone does not cover `example.com`.
+
+The storage path does not affect wildcard support. A wildcard certificate can still be installed as:
+
+- `/etc/matrix/certs/fullchain.pem`
+- `/etc/matrix/certs/privkey.pem`
 
 ## Common Mistakes
 
 - wrong key for the certificate
 - leaf certificate without the full chain
-- cert for `chat.example.com` while `SERVER_NAME` is `matrix.example.com`
+- cert does not cover `SERVER_NAME`
 - unreadable file permissions
 - symlink target missing on the VPS
 - symlink copied without the real target file
@@ -257,8 +279,8 @@ scp "$(readlink -f /etc/letsencrypt/live/matrix.example.com/privkey.pem)" root@y
 If you use symlinks, verify the final target really exists:
 
 ```bash
-readlink -f /root/fullchain.pem
-readlink -f /root/privkey.pem
+readlink -f /path/to/fullchain.pem
+readlink -f /path/to/privkey.pem
 ```
 
 ## What This Repo Does Not Automate
@@ -269,6 +291,6 @@ v1 does not:
 - renew certificates
 - integrate with Let's Encrypt
 - fix broken chains
-- fetch files from another machine for you
+- automate ACME DNS record creation or challenge completion
 
-It only validates the paths, checks the cert and key match, and copies them into the runtime directory.
+It standardizes the host path under `/etc/matrix/certs`, provides optional placement with `make send-certs`, requires `make install-certs` as the local activation step, checks the cert and key match during `make install-certs` and preflight, and copies them into the runtime directory.

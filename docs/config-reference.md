@@ -6,10 +6,15 @@ This is the user-facing configuration reference. Normal setup should only requir
 
 | Variable | Default | Required | Example | Affects | Common mistakes |
 | --- | --- | --- | --- | --- | --- |
-| `SERVER_NAME` | none | yes | `matrix.example.com` | Synapse server name, routing, TURN URIs | using an IP instead of a hostname |
+| `SERVER_NAME` | none | yes | `example.com` | Synapse server name, routing, TURN URIs | using an IP instead of a hostname |
 | `TURN_PUBLIC_IP` | none | yes | `203.0.113.10` | Coturn external address | using a private or Docker IP |
-| `TLS_CERT_PATH` | none | yes | `/root/fullchain.pem` | NGINX certificate copy source | giving the leaf cert instead of full chain |
-| `TLS_KEY_PATH` | none | yes | `/root/privkey.pem` | NGINX key copy source | wrong key or unreadable permissions |
+
+`SERVER_NAME` is both the Matrix identity domain and the default public web origin. In the normal apex deployment, `https://example.com/` serves Element Web. Changing it later changes MXIDs.
+
+TLS source files are no longer configured through `.env`. The repo expects:
+
+- `/etc/matrix/certs/fullchain.pem`
+- `/etc/matrix/certs/privkey.pem`
 
 ## Derived And Defaulted Values
 
@@ -17,10 +22,10 @@ These are derived from `SERVER_NAME` or use safe defaults. Most users should not
 
 | Variable | Default | Required | Example | Affects | Common mistakes |
 | --- | --- | --- | --- | --- | --- |
-| `PUBLIC_BASEURL` | derived from `SERVER_NAME` | no | `https://matrix.example.com/` | public Matrix base URL | overriding it and breaking same-domain assumptions |
-| `TURN_REALM` | derived from `SERVER_NAME` | no | `matrix.example.com` | TURN realm | overriding it without a reason |
-| `ELEMENT_WEB_DEFAULT_HS_URL` | derived from `SERVER_NAME` | no | `https://matrix.example.com` | Element Web homeserver target | mismatch with public URL |
-| `SYNAPSE_ADMIN_HOMESERVER` | derived from `SERVER_NAME` | no | `https://matrix.example.com` | Synapse Admin homeserver target | mismatch with public URL |
+| `PUBLIC_BASEURL` | derived from `SERVER_NAME` | no | `https://example.com/` | public Matrix base URL | overriding it and breaking same-domain assumptions |
+| `TURN_REALM` | derived from `SERVER_NAME` | no | `example.com` | TURN realm | overriding it without a reason |
+| `ELEMENT_WEB_DEFAULT_HS_URL` | derived from `SERVER_NAME` | no | `https://example.com` | Element Web homeserver target | mismatch with public URL |
+| `SYNAPSE_ADMIN_HOMESERVER` | derived from `SERVER_NAME` | no | `https://example.com` | Synapse Admin homeserver target | mismatch with public URL |
 | `TZ` | `UTC` | no | `Asia/Tehran` | container timezone | expecting it to affect networking |
 | `ADMIN_LOCALPART` | `admin` | no | `admin` | initial admin username | changing it after bootstrap and forgetting |
 | `ADMIN_DISPLAY_NAME` | `Server Admin` | no | `Server Admin` | admin display name | none |

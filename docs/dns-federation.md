@@ -6,8 +6,10 @@ At minimum, point `SERVER_NAME` at the VPS public IP.
 
 Example:
 
-- `A matrix.example.com -> 203.0.113.10`
-- `AAAA matrix.example.com -> 2001:db8::10` if you use IPv6
+- `A example.com -> 203.0.113.10`
+- `A *.example.com -> 203.0.113.10` if you want wildcard coverage on the same host
+- `AAAA example.com -> 2001:db8::10` if you use IPv6
+- `AAAA *.example.com -> 2001:db8::10` if you want wildcard coverage on the same host and use IPv6
 
 ## `SERVER_NAME` Rules
 
@@ -16,20 +18,26 @@ Example:
 Example:
 
 ```env
-SERVER_NAME=matrix.example.com
+SERVER_NAME=example.com
 ```
 
 Use one stable hostname. Do not set it to an IP address.
+
+Changing `SERVER_NAME` changes Matrix identity. `@alice:example.com` is a different user ID namespace from `@alice:matrix.example.com`.
+
+Wildcard DNS is optional for Matrix itself. It is useful only if you also want a certificate that covers both `example.com` and `*.example.com`.
 
 ## `PUBLIC_BASEURL` Rules
 
 `PUBLIC_BASEURL` must match the main public HTTPS URL and must end with a trailing slash:
 
 ```env
-PUBLIC_BASEURL=https://matrix.example.com/
+PUBLIC_BASEURL=https://example.com/
 ```
 
 In this repo, it must match `https://SERVER_NAME/`.
+
+With the default topology, that means the apex origin is the Matrix web origin. `https://example.com/` serves Element Web, not a separate landing page.
 
 ## Why Port `8448` Matters
 
@@ -47,7 +55,7 @@ This repo exposes:
 In this repo it returns:
 
 ```json
-{"m.server":"matrix.example.com:8448"}
+{"m.server":"example.com:8448"}
 ```
 
 `/.well-known/matrix/client` tells Matrix clients which homeserver URL to use.
@@ -56,7 +64,7 @@ In this repo it points clients at the same main HTTPS origin.
 
 ## Same-Domain Federation Model
 
-v1 keeps everything on one domain:
+v1 keeps everything on one domain, using the apex by default:
 
 - Element Web on `/`
 - Matrix APIs on `/_matrix/`
@@ -70,19 +78,19 @@ This avoids extra DNS records and keeps the install surface smaller.
 Test the client well-known response:
 
 ```bash
-curl -fsS https://matrix.example.com/.well-known/matrix/client | jq .
+curl -fsS https://example.com/.well-known/matrix/client | jq .
 ```
 
 Test the server well-known response:
 
 ```bash
-curl -fsS https://matrix.example.com/.well-known/matrix/server | jq .
+curl -fsS https://example.com/.well-known/matrix/server | jq .
 ```
 
 Test the federation endpoint:
 
 ```bash
-curl -fsS https://matrix.example.com:8448/_matrix/federation/v1/version | jq .
+curl -fsS https://example.com:8448/_matrix/federation/v1/version | jq .
 ```
 
 Test from the host itself:

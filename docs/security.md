@@ -42,6 +42,7 @@ These values are written to `.secrets.env` and copied into runtime configuration
 - `.env`
 - `.secrets.env`
 - `/opt/matrix/.env`
+- `/etc/matrix/certs/privkey.pem`
 - `/opt/matrix/auth/admin.htpasswd`
 - `/opt/matrix/certs/privkey.pem`
 

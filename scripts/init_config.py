@@ -33,8 +33,6 @@ def prompt_yes_no(label: str, default: bool = True) -> bool:
 def render_env(
     server_name: str,
     public_ip: str,
-    cert_path: str,
-    key_path: str,
     apt_mirror: str,
     docker_registry_mirror: str,
     image_registry_prefix: str,
@@ -46,8 +44,6 @@ def render_env(
         [
             f"SERVER_NAME={server_name}",
             f"TURN_PUBLIC_IP={public_ip}",
-            f"TLS_CERT_PATH={cert_path}",
-            f"TLS_KEY_PATH={key_path}",
             "",
             "# Mirror settings",
             f"RESTRICTED_NETWORK_MODE={restricted_network_mode}",
@@ -65,11 +61,8 @@ def main() -> int:
         print("Remove it and run `make init-config` again.")
         return 1
 
-    server_name = prompt("Matrix domain", "matrix.example.com")
+    server_name = prompt("Matrix domain", "example.com")
     public_ip = prompt("Public IP", "203.0.113.10")
-    cert_path = prompt("TLS cert path", "/root/fullchain.pem")
-    key_path = prompt("TLS key path", "/root/privkey.pem")
-
     apt_mirror = ""
     docker_registry_mirror = ""
     image_registry_prefix = ""
@@ -83,8 +76,6 @@ def main() -> int:
         render_env(
             server_name,
             public_ip,
-            cert_path,
-            key_path,
             apt_mirror,
             docker_registry_mirror,
             image_registry_prefix,

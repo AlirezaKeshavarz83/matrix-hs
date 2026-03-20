@@ -25,15 +25,17 @@ That directory contains both `docker-compose.yml` and the operational `.env` fil
 | --- | --- | --- | --- | --- | --- |
 | `make help` | lists supported targets | yes | `make help` | command summary printed | none |
 | `make init-config` | creates a minimal `.env` interactively | yes | `make init-config` | `.env` written with core inputs | existing `.env` already present |
-| `make install` | creates layout, installs packages, configures mirrors, enables service, runs preflight | yes | `sudo make install` | host prepared for deployment | missing mirrors, missing apt packages, unsupported OS |
+| `make install` | creates layout, installs packages, configures mirrors, enables service, runs preflight | yes | `sudo make install` | host prepared for deployment after certs are already activated | missing mirrors, missing certs, missing apt packages, unsupported OS |
+| `make install-certs` | validates and installs certs into `/etc/matrix/certs` on the host | yes | `sudo make install-certs` or `sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem` | standard source cert files installed with safe permissions | missing files, key mismatch |
 | `make preflight` | validates env, certs, ports, and Docker reachability | yes | `sudo make preflight` | prints success or exits with a clear error | cert mismatch, ports in use, bad base URL |
-| `make configure` | generates secrets, renders config, validates config | yes | `sudo make configure` | active runtime files under `/opt/matrix/config` and `/opt/matrix/.env` | bad cert paths, invalid nginx config, missing env |
+| `make configure` | generates secrets, renders config, validates config | yes | `sudo make configure` | active runtime files under `/opt/matrix/config` and `/opt/matrix/.env` | missing source certs, invalid nginx config, missing env |
 | `make up` | configures and starts the stack | yes | `sudo make up` | healthy containers | image pull failure, bad config, unhealthy services |
 | `make down` | stops the stack | yes | `sudo make down` | containers stopped | Docker not running |
 | `make restart` | restarts the stack | yes | `sudo make restart` | containers recreated and healthy | same as `up` |
 | `make status` | shows compose status | yes | `sudo make status` | container state list | Docker unavailable |
 | `make logs` | tails logs, optional single service | yes | `sudo make logs SERVICE=synapse` | recent logs | bad service name |
 | `make doctor` | runs runtime diagnostics | yes | `sudo make doctor` | endpoint checks and config checks pass | federation, admin auth, TURN, or TLS issues |
+| `make send-certs` | copies local certs into `/etc/matrix/certs` on a remote host | yes | `make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=user@host` | remote host receives the files; then run `sudo make install-certs` there | SSH/SCP failure, missing target directory permissions |
 
 ## Admin And Registration
 
@@ -56,7 +58,8 @@ That directory contains both `docker-compose.yml` and the operational `.env` fil
 
 ## Notes
 
-- Run commands with `sudo`.
+- Run host-side commands with `sudo`.
+- `make send-certs` normally runs as your local user, not local root.
 - `make up` already runs configure logic.
 - `make clean` does not delete database or media data.
 - `make uninstall` leaves `/opt/matrix` data in place.

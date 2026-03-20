@@ -5,7 +5,7 @@ This is the shortest practical path. It assumes:
 - Ubuntu 24.04
 - a VPS with SSH and `sudo`
 - a domain already pointing at the VPS
-- certificate and key files already present on the VPS
+- certificate and key files available on the host or another machine
 
 ## 1. Clone The Repo
 
@@ -36,11 +36,11 @@ Press Enter to skip either one. If you do set a DNS nameserver, bootstrap writes
 Set at minimum:
 
 ```env
-SERVER_NAME=matrix.example.com
+SERVER_NAME=example.com
 TURN_PUBLIC_IP=203.0.113.10
-TLS_CERT_PATH=/root/fullchain.pem
-TLS_KEY_PATH=/root/privkey.pem
 ```
+
+The default deployment puts Matrix on the apex domain itself. `https://example.com/` serves Element Web, so do not plan on a separate website at the apex in this topology.
 
 If the server is on a restricted network, also set:
 
@@ -50,7 +50,54 @@ APT_MIRROR=http://mirror-linux.runflare.com
 DOCKER_REGISTRY_MIRROR=https://mirror-docker.runflare.com/
 ```
 
-## 3. Install Host Prerequisites
+## 3. Place The Certificates On The Host
+
+Certificates must be installed at:
+
+```text
+/etc/matrix/certs/fullchain.pem
+/etc/matrix/certs/privkey.pem
+```
+
+If the files are already on the VPS:
+
+```bash
+sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem
+```
+
+If the files are on another machine:
+
+<table>
+<tr>
+<th>Host Device</th>
+<th>Internet Device</th>
+</tr>
+<tr>
+<td>
+
+```bash
+ssh youruser@your-vps
+sudo make install-certs
+```
+
+</td>
+<td>
+
+```bash
+make send-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem TARGET=youruser@your-vps
+```
+
+</td>
+</tr>
+</table>
+
+If you copied the files into `/etc/matrix/certs/` manually, still run:
+
+```bash
+sudo make install-certs
+```
+
+## 4. Install Host Prerequisites
 
 ```bash
 sudo make install
@@ -66,7 +113,7 @@ What this does:
 - enables the systemd unit
 - runs preflight checks
 
-## 4. Start The Stack
+## 5. Start The Stack
 
 ```bash
 sudo make up
@@ -76,7 +123,7 @@ This runs configure, renders config files, validates them, starts containers, an
 
 It also generates `.secrets.env` automatically if it does not already exist.
 
-## 5. Create The First Admin
+## 6. Create The First Admin
 
 ```bash
 sudo make create-admin
@@ -84,7 +131,7 @@ sudo make create-admin
 
 This prompts for the admin username, display name, and password, then bootstraps the first Synapse admin using the shared-secret registration API. Press Enter to keep the configured defaults.
 
-## 6. Create A Registration Token
+## 7. Create A Registration Token
 
 Interactive invite flow:
 
@@ -106,7 +153,7 @@ If you want to create a user directly instead of issuing a token:
 sudo make create-user
 ```
 
-## 7. Verify The Server
+## 8. Verify The Server
 
 Check basic health:
 
@@ -125,10 +172,10 @@ sudo docker compose ps
 Check the main endpoints:
 
 ```bash
-curl -fsS https://matrix.example.com/_matrix/client/versions | jq .
-curl -fsS https://matrix.example.com/.well-known/matrix/client | jq .
-curl -fsS https://matrix.example.com/.well-known/matrix/server | jq .
-curl -I https://matrix.example.com/admin/
+curl -fsS https://example.com/_matrix/client/versions | jq .
+curl -fsS https://example.com/.well-known/matrix/client | jq .
+curl -fsS https://example.com/.well-known/matrix/server | jq .
+curl -I https://example.com/admin/
 ```
 
 Success looks like:
@@ -137,4 +184,6 @@ Success looks like:
 - `make doctor` passes
 - `/_matrix/client/versions` returns JSON
 - `/admin/` returns `401 Unauthorized` before credentials
-- Element Web loads at `https://matrix.example.com/`
+- Element Web loads at `https://example.com/`
+
+Changing `SERVER_NAME` later changes Matrix identity. `@alice:example.com` and `@alice:matrix.example.com` are different MXIDs.

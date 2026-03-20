@@ -18,16 +18,14 @@ fi
 
 assert_env_present SERVER_NAME
 assert_env_present PUBLIC_BASEURL
-assert_env_present TLS_CERT_PATH
-assert_env_present TLS_KEY_PATH
 assert_env_present TURN_PUBLIC_IP
 
-[[ -f "${TLS_CERT_PATH}" ]] || die "TLS certificate file not found: ${TLS_CERT_PATH}"
-[[ -f "${TLS_KEY_PATH}" ]] || die "TLS key file not found: ${TLS_KEY_PATH}"
+[[ -f "${TLS_SOURCE_CERT}" ]] || die "TLS certificate file not found: ${TLS_SOURCE_CERT}. Place the certificate there and rerun make install."
+[[ -f "${TLS_SOURCE_KEY}" ]] || die "TLS key file not found: ${TLS_SOURCE_KEY}. Place the private key there and rerun make install."
 [[ "${PUBLIC_BASEURL}" == "https://${SERVER_NAME}/" ]] || die "PUBLIC_BASEURL must match https://${SERVER_NAME}/"
 
-cert_pubkey="$(openssl x509 -in "${TLS_CERT_PATH}" -pubkey -noout | openssl pkey -pubin -outform PEM 2>/dev/null)" || die "Unable to read public key from certificate."
-key_pubkey="$(openssl pkey -in "${TLS_KEY_PATH}" -pubout -outform PEM 2>/dev/null)" || die "Unable to read private key. Check format and permissions."
+cert_pubkey="$(openssl x509 -in "${TLS_SOURCE_CERT}" -pubkey -noout | openssl pkey -pubin -outform PEM 2>/dev/null)" || die "Unable to read public key from certificate."
+key_pubkey="$(openssl pkey -in "${TLS_SOURCE_KEY}" -pubout -outform PEM 2>/dev/null)" || die "Unable to read private key. Check format and permissions."
 [[ "${cert_pubkey}" == "${key_pubkey}" ]] || die "TLS cert and key do not match."
 
 for port in "${NGINX_HTTP_PORT}" "${NGINX_HTTPS_PORT}" "${NGINX_FEDERATION_PORT}" 3478 5349; do

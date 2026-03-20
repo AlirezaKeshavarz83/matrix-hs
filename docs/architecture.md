@@ -30,6 +30,7 @@ Persistent state lives under `/opt/matrix`:
 - `/opt/matrix/data/synapse` -> Synapse data and media
 - `/opt/matrix/data/coturn` -> Coturn state
 - `/opt/matrix/config` -> active runtime configs
+- `/etc/matrix/certs` -> standard source certificate files on the host
 - `/opt/matrix/certs` -> copied certificate files
 - `/opt/matrix/auth` -> basic-auth file
 - `/opt/matrix/bin` -> copied helper scripts
@@ -37,6 +38,8 @@ Persistent state lives under `/opt/matrix`:
 ## Why This Shape
 
 NGINX was chosen because it is a simple, well-understood edge proxy for TLS termination, path routing, static `.well-known` responses, and layered protection around the admin surface.
+
+The default deployment uses the apex domain as that single public origin. As a result, the root path on `SERVER_NAME` is reserved for Element Web rather than a separate website.
 
 Sliding Sync does not run as a separate service because v1 relies on native Synapse support. That removes another moving part and keeps the stack smaller.
 

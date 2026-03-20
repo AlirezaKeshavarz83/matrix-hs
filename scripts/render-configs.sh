@@ -52,8 +52,8 @@ ADMIN_UI_PROTECTION_SNIPPET="${AUTH_LINES}"$'\n'"${ALLOWLIST_LINES}"$'\n''      
 
 install -m 0644 "${REPO_ROOT}/compose/docker-compose.yml" "${COMPOSE_FILE}"
 
-cp "${TLS_CERT_PATH}" "${CERTS_DIR}/fullchain.pem"
-cp "${TLS_KEY_PATH}" "${CERTS_DIR}/privkey.pem"
+cp "${TLS_SOURCE_CERT}" "${CERTS_DIR}/fullchain.pem"
+cp "${TLS_SOURCE_KEY}" "${CERTS_DIR}/privkey.pem"
 chmod 0600 "${CERTS_DIR}/privkey.pem"
 chmod 0644 "${CERTS_DIR}/fullchain.pem"
 

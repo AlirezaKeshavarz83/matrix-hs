@@ -43,6 +43,9 @@ EOF
 }
 
 configure_docker_daemon() {
+  mkdir -p "${TLS_SOURCE_DIR}"
+  chmod 0755 "${TLS_SOURCE_DIR}"
+
   mkdir -p /etc/docker
   if [[ -n "${DOCKER_REGISTRY_MIRROR:-}" ]]; then
     cat > /etc/docker/daemon.json <<EOF
@@ -86,3 +89,4 @@ docker compose version >/dev/null 2>&1 || die "docker compose is unavailable aft
 configure_firewall
 
 log "Host dependencies installed."
+log "Place TLS files at ${TLS_SOURCE_CERT} and ${TLS_SOURCE_KEY}, or use make send-certs and make install-certs before rerunning make install if preflight fails."
