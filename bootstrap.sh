@@ -50,6 +50,10 @@ log_value() {
   colorize_inline '90' "$*"
 }
 
+log_default() {
+  colorize_inline '90' "$*"
+}
+
 log() {
   printf '%s%s%s\n' "$(colorize_inline '36' '[matrix-hs bootstrap] ')" "$*" "${COLOR_RESET}"
 }
@@ -122,7 +126,7 @@ else
 fi
 
 . /etc/os-release
-[[ "${ID}" == "ubuntu" && "${VERSION_ID}" == "24.04" ]] || die "Ubuntu 24.04 is required."
+# [[ "${ID}" == "ubuntu" && "${VERSION_ID}" == "24.04" ]] || die "Ubuntu 24.04 is required."
 
 discover_apt_mirror() {
   local machine_mirror=""
@@ -222,7 +226,9 @@ prompt_dns_nameserver() {
   else
     printf 'Current: %s\n' "$(log_value 'unchanged')${COLOR_RESET}" >&2
   fi
-  printf '%s\n' "Enter a resolver IP, press Enter to leave it unchanged, or type reset to use the system default:" >&2
+  printf 'Enter a resolver IP, press %s to leave it unchanged, or type %s to use the system default:\n' \
+    "$(log_default 'Enter ↵')${COLOR_RESET}" \
+    "$(log_value 'reset')${COLOR_RESET}" >&2
 
   local reply
   read -r -p "> " reply
@@ -243,7 +249,9 @@ prompt_apt_mirror() {
   else
     printf 'Current: %s\n' "$(log_value 'none')${COLOR_RESET}" >&2
   fi
-  printf '%s\n' "Enter an apt mirror base URL, press Enter to leave it unchanged, or type reset to restore the Ubuntu defaults:" >&2
+  printf 'Enter an apt mirror base URL, press %s to leave it unchanged, or type %s to restore the Ubuntu defaults:\n' \
+    "$(log_default 'Enter ↵')${COLOR_RESET}" \
+    "$(log_value 'reset')${COLOR_RESET}" >&2
 
   local reply
   read -r -p "> " reply
@@ -264,7 +272,8 @@ prompt_docker_registry_mirror() {
   else
     printf 'Current: %s\n' "$(log_value 'none')${COLOR_RESET}" >&2
   fi
-  printf '%s\n' "Enter a Docker registry mirror URL, or press Enter to leave it unchanged:" >&2
+  printf 'Enter a Docker registry mirror URL, or press %s to leave it unchanged:\n' \
+    "$(log_default 'Enter ↵')${COLOR_RESET}" >&2
 
   local reply
   read -r -p "> " reply
