@@ -3,6 +3,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${REPO_ROOT}/.env"
+BOOTSTRAP_STATE="${REPO_ROOT}/.bootstrap.env"
 
 # Color helpers
 NO_COLOR="${NO_COLOR:-}"
@@ -76,6 +77,7 @@ This script prepares a raw Ubuntu 24.04 host to run the Makefile by installing:
 Interactive runs follow the guided bootstrap flow from the project docs:
   - DNS resolver
   - apt mirror base URL
+  - Docker registry mirror URL
 EOF
 }
 
@@ -123,14 +125,68 @@ fi
 [[ "${ID}" == "ubuntu" && "${VERSION_ID}" == "24.04" ]] || die "Ubuntu 24.04 is required."
 
 discover_apt_mirror() {
-  if [[ -n "${APT_MIRROR:-}" ]]; then
-    printf '%s\n' "${APT_MIRROR}"
+  local machine_mirror=""
+  machine_mirror="$(discover_machine_apt_mirror || true)"
+  if [[ -n "${machine_mirror}" ]]; then
+    printf '%s\n' "${machine_mirror}"
     return
   fi
 
-  if [[ -f "${ENV_FILE}" ]]; then
-    awk -F= '$1 == "APT_MIRROR" { sub(/^[^=]*=/, "", $0); print $0; exit }' "${ENV_FILE}"
+  if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+    return 0
   fi
+
+  discover_saved_value "APT_MIRROR"
+}
+
+discover_machine_apt_mirror() {
+  local sources_file="/etc/apt/sources.list.d/ubuntu.sources"
+  [[ -f "${sources_file}" ]] || return 0
+
+  local uri
+  local base
+  local default_seen=0
+  local custom_base=""
+
+  while IFS= read -r uri; do
+    uri="${uri%/}"
+    base="${uri%/ubuntu}"
+    case "${base}" in
+      http://archive.ubuntu.com|https://archive.ubuntu.com|http://security.ubuntu.com|https://security.ubuntu.com)
+        default_seen=1
+        ;;
+      *)
+        if [[ -z "${custom_base}" ]]; then
+          custom_base="${base}"
+        elif [[ "${custom_base}" != "${base}" ]]; then
+          return 0
+        fi
+        ;;
+    esac
+  done < <(awk -F': ' '/^URIs:/ { print $2 }' "${sources_file}")
+
+  if [[ -n "${custom_base}" && "${default_seen}" -eq 0 ]]; then
+    printf '%s\n' "${custom_base}"
+  fi
+}
+
+discover_docker_registry_mirror() {
+  discover_saved_value "DOCKER_REGISTRY_MIRROR"
+}
+
+discover_saved_value() {
+  local key="$1"
+
+  if [[ -n "${!key:-}" ]]; then
+    printf '%s\n' "${!key}"
+    return
+  fi
+
+  local file
+  for file in "${ENV_FILE}" "${BOOTSTRAP_STATE}"; do
+    [[ -f "${file}" ]] || continue
+    awk -F= -v key="${key}" '$1 == key { sub(/^[^=]*=/, "", $0); print $0; exit }' "${file}"
+  done | awk 'NF { print; exit }'
 }
 
 discover_current_dns_nameserver() {
@@ -187,11 +243,53 @@ prompt_apt_mirror() {
   else
     printf 'Current: %s\n' "$(log_value 'none')${COLOR_RESET}" >&2
   fi
-  printf '%s\n' "Enter an apt mirror base URL, or press Enter to leave it unchanged:" >&2
+  printf '%s\n' "Enter an apt mirror base URL, press Enter to leave it unchanged, or type reset to restore the Ubuntu defaults:" >&2
 
   local reply
   read -r -p "> " reply
   printf '%s\n' "${reply}"
+}
+
+prompt_docker_registry_mirror() {
+  local current_value="${1-}"
+
+  [[ -t 0 ]] || {
+    printf '\n'
+    return 0
+  }
+
+  printf 'Docker registry mirror\n' >&2
+  if [[ -n "${current_value}" ]]; then
+    printf 'Current: %s\n' "$(log_value "${current_value}")${COLOR_RESET}" >&2
+  else
+    printf 'Current: %s\n' "$(log_value 'none')${COLOR_RESET}" >&2
+  fi
+  printf '%s\n' "Enter a Docker registry mirror URL, or press Enter to leave it unchanged:" >&2
+
+  local reply
+  read -r -p "> " reply
+  printf '%s\n' "${reply}"
+}
+
+persist_bootstrap_value() {
+  local key="$1"
+  local value="$2"
+  local file="${BOOTSTRAP_STATE}"
+  local tmp
+  tmp="$(mktemp)"
+  touch "${file}"
+  awk -F= -v key="${key}" -v value="${value}" '
+    BEGIN { updated = 0 }
+    $1 == key { print key "=" value; updated = 1; next }
+    { print $0 }
+    END {
+      if (updated == 0) {
+        print key "=" value
+      }
+    }
+  ' "${file}" > "${tmp}"
+  mv "${tmp}" "${file}"
+  chmod 0644 "${file}"
 }
 
 set_dns_nameserver() {
@@ -240,40 +338,52 @@ verify_dns_resolution() {
 
 write_apt_mirror_sources() {
   local mirror="$1"
-  local mirror_root="${mirror%/}"
+  local sources_file="/etc/apt/sources.list.d/ubuntu.sources"
+  local backup_file="${sources_file}.matrix-hs.bak"
   local codename="${UBUNTU_CODENAME:-noble}"
 
-  cat <<EOF | ${SUDO} tee /etc/apt/sources.list.d/matrix-hs-bootstrap-mirror.list >/dev/null
-# matrix-hs bootstrap mirror sources
-deb ${mirror_root}/ubuntu ${codename} main restricted universe multiverse
-deb ${mirror_root}/ubuntu ${codename}-updates main restricted universe multiverse
-deb ${mirror_root}/ubuntu ${codename}-security main restricted universe multiverse
-deb ${mirror_root}/ubuntu ${codename}-backports main restricted universe multiverse
-EOF
+  ${SUDO} rm -f /etc/apt/sources.list.d/matrix-hs-mirror.list /etc/apt/sources.list.d/matrix-hs-bootstrap-mirror.list
 
-  if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-    ${SUDO} cp -n /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.bootstrap.bak 2>/dev/null || true
-    ${SUDO} sed -i "s|http://archive.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" /etc/apt/sources.list.d/ubuntu.sources
-    ${SUDO} sed -i "s|http://security.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" /etc/apt/sources.list.d/ubuntu.sources
+  if [[ -f "${sources_file}" && ! -f "${backup_file}" ]]; then
+    ${SUDO} cp -n "${sources_file}" "${backup_file}" 2>/dev/null || true
   fi
 
-  local list
-  for list in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
-    [[ -f "${list}" ]] || continue
-    ${SUDO} cp -n "${list}" "${list}.bootstrap.bak" 2>/dev/null || true
-    ${SUDO} sed -i "s|http://archive.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" "${list}"
-    ${SUDO} sed -i "s|http://security.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" "${list}"
-  done
+  if [[ -f "${backup_file}" ]]; then
+    ${SUDO} cp "${backup_file}" "${sources_file}"
+  else
+    cat <<EOF | ${SUDO} tee "${sources_file}" >/dev/null
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: ${codename} ${codename}-updates ${codename}-backports
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu
+Suites: ${codename}-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+  fi
+
+  [[ -n "${mirror}" ]] || return 0
+
+  local mirror_root="${mirror%/}"
+  ${SUDO} sed -i \
+    -e "s|^URIs: .*$|URIs: ${mirror_root}/ubuntu|g" \
+    "${sources_file}"
 }
 
 print_install_summary() {
   local dns_status="$1"
   local apt_status="$2"
+  local docker_status="$3"
 
   printf 'Install summary\n'
   printf '%s\n' \
     "- DNS resolver: ${dns_status}" \
     "- Apt mirror: ${apt_status}" \
+    "- Docker registry mirror: ${docker_status}" \
     "- Packages: make, python3, ca-certificates, curl, git"
 }
 
@@ -291,16 +401,21 @@ confirm_continue() {
 
 current_dns_nameserver="$(discover_current_dns_nameserver || true)"
 current_apt_mirror="$(discover_apt_mirror || true)"
+current_docker_registry_mirror="$(discover_docker_registry_mirror || true)"
 
 print_intro
 dns_nameserver_input="$(prompt_dns_nameserver "${current_dns_nameserver}" || true)"
 printf '\n'
 apt_mirror_input="$(prompt_apt_mirror "${current_apt_mirror}" || true)"
 printf '\n'
+docker_registry_mirror_input="$(prompt_docker_registry_mirror "${current_docker_registry_mirror}" || true)"
+printf '\n'
 
 dns_summary=""
 apt_summary=""
+docker_summary=""
 apt_mirror_active=""
+docker_registry_mirror_active=""
 
 case "${dns_nameserver_input}" in
   "")
@@ -324,7 +439,10 @@ esac
 verify_dns_resolution
 printf '\n'
 
-if [[ -n "${apt_mirror_input}" ]]; then
+if [[ "${apt_mirror_input}" == "reset" ]]; then
+  write_apt_mirror_sources ""
+  log_success "Apt mirror reset to Ubuntu defaults."
+elif [[ -n "${apt_mirror_input}" ]]; then
   apt_mirror_active="${apt_mirror_input}"
   log_success "Apt mirror selected: $(log_value "${apt_mirror_active}")"
 elif [[ -n "${current_apt_mirror}" ]]; then
@@ -336,12 +454,33 @@ fi
 
 if [[ -n "${apt_mirror_active}" ]]; then
   apt_summary="${apt_mirror_active}"
+elif [[ "${apt_mirror_input}" == "reset" ]]; then
+  apt_summary="system default"
 else
   apt_summary="skipped"
 fi
 
+if [[ -n "${docker_registry_mirror_input}" ]]; then
+  docker_registry_mirror_active="${docker_registry_mirror_input}"
+  log_success "Docker registry mirror selected: $(log_value "${docker_registry_mirror_active}")"
+elif [[ -n "${current_docker_registry_mirror}" ]]; then
+  docker_registry_mirror_active="${current_docker_registry_mirror}"
+  log "Docker registry mirror unchanged."
+else
+  log "Docker registry mirror unchanged."
+fi
+
+if [[ -n "${docker_registry_mirror_active}" ]]; then
+  docker_summary="${docker_registry_mirror_active}"
+else
+  docker_summary="skipped"
+fi
+
+persist_bootstrap_value "APT_MIRROR" "${apt_mirror_active}"
+persist_bootstrap_value "DOCKER_REGISTRY_MIRROR" "${docker_registry_mirror_active}"
+
 printf '\n'
-print_install_summary "${dns_summary}" "${apt_summary}"
+print_install_summary "${dns_summary}" "${apt_summary}" "${docker_summary}"
 confirm_continue
 printf '\n'
 

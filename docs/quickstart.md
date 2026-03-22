@@ -28,8 +28,9 @@ It also directly prompts for the constrained-network inputs most users care abou
 
 - optional DNS nameserver for `systemd-resolved`
 - optional apt mirror base URL
+- optional Docker registry mirror URL
 
-Press Enter to skip either one. If you do set a DNS nameserver, bootstrap writes it to `systemd-resolved`, restarts the service, and then checks whether `google.com` resolves.
+Press Enter to skip any of them. If you do set a DNS nameserver, bootstrap writes it to `systemd-resolved`, restarts the service, and then checks whether `google.com` resolves.
 
 ## 2. Edit `.env`
 
@@ -45,7 +46,6 @@ The default deployment puts Matrix on the apex domain itself. `https://example.c
 If the server is on a restricted network, also set:
 
 ```env
-RESTRICTED_NETWORK_MODE=true
 APT_MIRROR=http://mirror-linux.runflare.com
 DOCKER_REGISTRY_MIRROR=https://mirror-docker.runflare.com/
 ```

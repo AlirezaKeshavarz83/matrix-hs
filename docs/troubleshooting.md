@@ -285,7 +285,6 @@ In restricted environments this may remain unsynchronized if outbound time-sync 
 Check:
 
 - registry mirror availability
-- `IMAGE_REGISTRY_PREFIX`
 - direct access to the original registry if you are not mirroring images
 
 ## Low Disk Space Or Weak VPS

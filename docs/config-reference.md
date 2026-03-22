@@ -78,7 +78,5 @@ These are still supported, but they are advanced settings rather than normal set
 
 | Variable | Default | Required | Example | Affects | Common mistakes |
 | --- | --- | --- | --- | --- | --- |
-| `RESTRICTED_NETWORK_MODE` | `false` | no | `true` | install behavior and expectations | turning it on without reachable package or image mirrors |
 | `APT_MIRROR` | empty | no | `http://mirror-linux.runflare.com` | Ubuntu package source rewrite | using a mirror root that does not match Ubuntu layout |
 | `DOCKER_REGISTRY_MIRROR` | empty | no | `https://mirror-docker.runflare.com/` | Docker daemon image pulls | assuming it also rewrites explicit image names |
-| `IMAGE_REGISTRY_PREFIX` | empty | no | `registry.example.com` | compose image reference rewriting | setting it when the mirrored images do not actually exist |

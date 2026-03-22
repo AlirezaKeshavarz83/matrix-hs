@@ -76,10 +76,10 @@ If the certificate files are already on the host, skip the internet-device colum
 sudo make install-certs CERT=/path/to/fullchain.pem KEY=/path/to/privkey.pem
 ```
 
-If your network cannot reliably reach global package repositories or container registries, read [docs/mirrors.md](docs/mirrors.md) before `make install`. In restricted environments you will often need `APT_MIRROR`, `DOCKER_REGISTRY_MIRROR`, and sometimes `IMAGE_REGISTRY_PREFIX`.
+If your network cannot reliably reach global package repositories or container registries, read [docs/mirrors.md](docs/mirrors.md) before `make install`. In restricted environments you will often need `APT_MIRROR` and `DOCKER_REGISTRY_MIRROR`.
 
 On a raw Ubuntu VM, `make` may not be installed yet. `bootstrap.sh` exists specifically to solve that first-step problem.
-During bootstrap, you can directly enter an optional DNS nameserver and apt mirror for constrained networks, or press Enter to skip either one.
+During bootstrap, you can directly enter an optional DNS nameserver, apt mirror, and Docker registry mirror for constrained networks, or press Enter to skip any of them.
 
 ## Required Inputs
 

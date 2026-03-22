@@ -27,6 +27,7 @@ LOGS_DIR="${MATRIX_ROOT}/logs"
 SECRETS_ENV="${REPO_ROOT}/.secrets.env"
 LOCAL_STATE_ROOT="${REPO_ROOT:-${DEFAULT_REPO_ROOT}}"
 GEN_CERTS_STATE="${LOCAL_STATE_ROOT}/.gen-certs.env"
+BOOTSTRAP_STATE="${LOCAL_STATE_ROOT}/.bootstrap.env"
 
 # Color helpers
 NO_COLOR="${NO_COLOR:-}"
@@ -131,7 +132,8 @@ ensure_root() {
 load_env() {
   if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/.env" ]]; then
     local file
-    for file in "${REPO_ROOT}/.env" "${SECRETS_ENV}" "${REPO_ROOT}/versions.env"; do
+    for file in "${BOOTSTRAP_STATE}" "${REPO_ROOT}/.env" "${SECRETS_ENV}" "${REPO_ROOT}/versions.env"; do
+      [[ "${file}" == "${BOOTSTRAP_STATE}" && ! -f "${file}" ]] && continue
       [[ "${file}" == "${SECRETS_ENV}" && ! -f "${file}" ]] && continue
       [[ -f "${file}" ]] || die "Missing required file: ${file}"
       set -a
@@ -183,10 +185,8 @@ apply_defaults() {
   : "${ADMIN_UI_BASIC_AUTH_USER:=adminpanel}"
   : "${ADMIN_UI_IP_ALLOWLIST:=}"
   : "${ELEMENT_WEB_BRAND:=Matrix}"
-  : "${RESTRICTED_NETWORK_MODE:=false}"
   : "${APT_MIRROR:=}"
   : "${DOCKER_REGISTRY_MIRROR:=}"
-  : "${IMAGE_REGISTRY_PREFIX:=}"
 
   if [[ -n "${SERVER_NAME:-}" ]]; then
     : "${PUBLIC_BASEURL:=https://${SERVER_NAME}/}"
@@ -239,10 +239,8 @@ export_config_env() {
     ELEMENT_WEB_DEFAULT_IS_URL \
     ELEMENT_WEB_BRAND \
     SYNAPSE_ADMIN_HOMESERVER \
-    RESTRICTED_NETWORK_MODE \
     APT_MIRROR \
-    DOCKER_REGISTRY_MIRROR \
-    IMAGE_REGISTRY_PREFIX
+    DOCKER_REGISTRY_MIRROR
 }
 
 set_env_value() {
@@ -360,20 +358,6 @@ prompt_secret_value() {
   printf '%s' "${reply}"
 }
 
-prefix_image() {
-  local image="$1"
-  if [[ -z "${IMAGE_REGISTRY_PREFIX:-}" ]]; then
-    printf '%s\n' "${image}"
-    return
-  fi
-  local trimmed="${IMAGE_REGISTRY_PREFIX%/}"
-  if [[ "${image}" == */* ]]; then
-    printf '%s/%s\n' "${trimmed}" "${image#*/}"
-  else
-    printf '%s/%s\n' "${trimmed}" "${image}"
-  fi
-}
-
 export_effective_images() {
   export SYNAPSE_IMAGE_EFFECTIVE
   export POSTGRES_IMAGE_EFFECTIVE
@@ -386,12 +370,12 @@ export_effective_images() {
     return
   fi
 
-  SYNAPSE_IMAGE_EFFECTIVE="$(prefix_image "${SYNAPSE_IMAGE}")"
-  POSTGRES_IMAGE_EFFECTIVE="$(prefix_image "${POSTGRES_IMAGE}")"
-  COTURN_IMAGE_EFFECTIVE="$(prefix_image "${COTURN_IMAGE}")"
-  NGINX_IMAGE_EFFECTIVE="$(prefix_image "${NGINX_IMAGE}")"
-  ELEMENT_WEB_IMAGE_EFFECTIVE="$(prefix_image "${ELEMENT_WEB_IMAGE}")"
-  SYNAPSE_ADMIN_IMAGE_EFFECTIVE="$(prefix_image "${SYNAPSE_ADMIN_IMAGE}")"
+  SYNAPSE_IMAGE_EFFECTIVE="${SYNAPSE_IMAGE}"
+  POSTGRES_IMAGE_EFFECTIVE="${POSTGRES_IMAGE}"
+  COTURN_IMAGE_EFFECTIVE="${COTURN_IMAGE}"
+  NGINX_IMAGE_EFFECTIVE="${NGINX_IMAGE}"
+  ELEMENT_WEB_IMAGE_EFFECTIVE="${ELEMENT_WEB_IMAGE}"
+  SYNAPSE_ADMIN_IMAGE_EFFECTIVE="${SYNAPSE_ADMIN_IMAGE}"
 }
 
 compose_cmd() {

@@ -2,6 +2,7 @@
 .env
 .secrets.env
 .gen-certs.env
+.bootstrap.env
 
 # Debug bundles and archives
 *.tar.gz

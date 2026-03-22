@@ -14,32 +14,40 @@ require_cmd apt-get
 
 configure_apt_mirror() {
   local mirror="$1"
+  local sources_file="/etc/apt/sources.list.d/ubuntu.sources"
+  local backup_file="${sources_file}.matrix-hs.bak"
+  local codename="${UBUNTU_CODENAME:-$(lsb_release -cs)}"
+
+  rm -f /etc/apt/sources.list.d/matrix-hs-mirror.list /etc/apt/sources.list.d/matrix-hs-bootstrap-mirror.list
+
+  if [[ -f "${sources_file}" && ! -f "${backup_file}" ]]; then
+    cp -n "${sources_file}" "${backup_file}" 2>/dev/null || true
+  fi
+
+  if [[ -f "${backup_file}" ]]; then
+    cp "${backup_file}" "${sources_file}"
+  else
+    cat > "${sources_file}" <<EOF
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: ${codename} ${codename}-updates ${codename}-backports
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu
+Suites: ${codename}-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+  fi
+
   [[ -n "${mirror}" ]] || return 0
 
   local mirror_root="${mirror%/}"
-  local codename="${UBUNTU_CODENAME:-$(lsb_release -cs)}"
-
-  cat > /etc/apt/sources.list.d/matrix-hs-mirror.list <<EOF
-# matrix-hs restricted-network mirror sources
-deb ${mirror_root}/ubuntu ${codename} main restricted universe multiverse
-deb ${mirror_root}/ubuntu ${codename}-updates main restricted universe multiverse
-deb ${mirror_root}/ubuntu ${codename}-security main restricted universe multiverse
-deb ${mirror_root}/ubuntu ${codename}-backports main restricted universe multiverse
-EOF
-
-  if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-    cp -n /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.bak 2>/dev/null || true
-    sed -i "s|http://archive.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" /etc/apt/sources.list.d/ubuntu.sources
-    sed -i "s|http://security.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" /etc/apt/sources.list.d/ubuntu.sources
-  fi
-
-  local list
-  for list in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
-    [[ -f "${list}" ]] || continue
-    cp -n "${list}" "${list}.bak" 2>/dev/null || true
-    sed -i "s|http://archive.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" "${list}"
-    sed -i "s|http://security.ubuntu.com/ubuntu|${mirror_root}/ubuntu|g" "${list}"
-  done
+  sed -i \
+    -e "s|^URIs: .*$|URIs: ${mirror_root}/ubuntu|g" \
+    "${sources_file}"
 }
 
 configure_docker_daemon() {
@@ -73,9 +81,7 @@ configure_firewall() {
   ufw allow "${TURN_MIN_PORT}:${TURN_MAX_PORT}/udp"
 }
 
-if [[ "${RESTRICTED_NETWORK_MODE:-false}" == "true" || -n "${APT_MIRROR:-}" ]]; then
-  configure_apt_mirror "${APT_MIRROR:-}"
-fi
+configure_apt_mirror "${APT_MIRROR:-}"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
