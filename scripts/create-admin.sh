@@ -15,7 +15,7 @@ admin_password="${ADMIN_PASSWORD}"
 if [[ -t 0 ]]; then
   admin_localpart="$(prompt_value "Admin username (localpart)" "${ADMIN_LOCALPART}")"
   admin_display_name="$(prompt_value "Admin display name" "${ADMIN_DISPLAY_NAME}")"
-  admin_password="$(prompt_secret_value "Admin password" "${ADMIN_PASSWORD}")"
+  admin_password="$(prompt_secret_value "Admin password")"
 fi
 
 nonce="$(curl -fsS "${PUBLIC_BASEURL%/}/_synapse/admin/v1/register" | jq -r '.nonce')"

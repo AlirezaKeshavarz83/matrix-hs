@@ -251,13 +251,13 @@ set_env_value() {
   local encoded
   encoded="$(shell_quote_env "${value}")"
   tmp="$(mktemp)"
-  awk -F= -v key="${key}" -v value="${encoded}" '
+  MATRIX_ENV_VALUE="${encoded}" awk -F= -v key="${key}" '
     BEGIN { updated = 0 }
-    $1 == key { print key "=" value; updated = 1; next }
+    $1 == key { print key "=" ENVIRON["MATRIX_ENV_VALUE"]; updated = 1; next }
     { print $0 }
     END {
       if (updated == 0) {
-        print key "=" value
+        print key "=" ENVIRON["MATRIX_ENV_VALUE"]
       }
     }
   ' "${file}" > "${tmp}"
